@@ -61,6 +61,7 @@ function draw(col, k, s, n = 16) {
 
 export const texVersion = ref(0),
   gameName = ref(''),
+  remember = ref(false), // keep the textures in this browser, only when the player asks for it
   blockList = shallowRef([...BLOCKS])
 const cache = {}
 let game = {}
@@ -132,7 +133,7 @@ function addGame(list, name) {
       BLOCKS.push(b)
       by[g.id] = b
     }
-    game[g.id] = { top: g.top, side: g.side }
+    game[g.id] = { top: g.top, side: g.side, s: g.s || '' }
   }
   gameName.value = name
   changed()
@@ -142,16 +143,41 @@ function changed() {
   blockList.value = [...BLOCKS]
   texVersion.value++
 }
-const save = (v) => {
+const KEY = 'rbb-textures'
+const forget = () => {
   try {
-    v ? localStorage.setItem('rbb-tex', v) : localStorage.removeItem('rbb-tex')
+    localStorage.removeItem(KEY)
   } catch {}
+}
+function store() {
+  const l = Object.entries(game).map(([id, g]) => [
+    id,
+    g.s,
+    g.top.toDataURL(),
+    g.side == g.top ? 0 : g.side.toDataURL(),
+  ])
+  try {
+    localStorage.setItem(KEY, JSON.stringify({ name: gameName.value, l }))
+    return true
+  } catch {
+    return false
+  }
+}
+/** Turns saving on or off. Returns false when the browser has no room for the textures. */
+export function setRemember(on) {
+  remember.value = on
+  if (!on) forget()
+  else if (gameName.value && !store()) {
+    remember.value = false
+    return false
+  }
+  return true
 }
 export function dropGame() {
   game = {}
   gameName.value = ''
   BLOCKS.splice(BUILT_IN).forEach((b) => delete by[b.id])
-  save(null)
+  forget()
   changed()
 }
 /* Reads textures from the player's own .jar or resource pack. Nothing leaves the browser. */
@@ -216,14 +242,7 @@ export async function loadGame(f) {
       'No block textures found in that file. Use the game .jar (1.13 or newer) or a Java resource pack.',
     )
   dropGame()
-  const name = f.name.slice(0, 60)
-  addGame(out, name)
-  save(
-    JSON.stringify({
-      name,
-      l: out.map((g) => [g.id, g.s || '', g.top.toDataURL(), g.side == g.top ? 0 : g.side.toDataURL()]),
-    }),
-  )
+  addGame(out, f.name.slice(0, 60))
   try {
     const v = await jd('version.json')
     if (Number.isInteger(v.world_version) && v.world_version >= OLDEST)
@@ -233,7 +252,8 @@ export async function loadGame(f) {
 }
 export async function recallGame() {
   try {
-    const j = JSON.parse(localStorage.getItem('rbb-tex') || 'null')
+    localStorage.removeItem('rbb-tex') // older versions saved the textures without asking
+    const j = JSON.parse(localStorage.getItem(KEY) || 'null')
     if (!j) return
     const o = await Promise.all(
       j.l.map(async ([id, s, t, d]) => {
@@ -242,5 +262,6 @@ export async function recallGame() {
       }),
     )
     addGame(o, j.name)
+    remember.value = true
   } catch {}
 }

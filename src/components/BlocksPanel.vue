@@ -3,7 +3,7 @@ import { computed, ref } from 'vue'
 import { ChevronRight, Shuffle, Upload, X } from '@lucide/vue'
 import { S, change, loadTextures, removeTextures, ui } from '../store.js'
 import { nameOf } from '../lib/blocks.js'
-import { blockList, gameName, texUrl } from '../lib/textures.js'
+import { blockList, gameName, remember, setRemember, texUrl } from '../lib/textures.js'
 import RangeField from './RangeField.vue'
 import { SLOTS } from './slots.js'
 
@@ -17,6 +17,11 @@ const slots = computed(() =>
     off: s.off(S),
   })),
 )
+function keep(on) {
+  error.value = setRemember(on)
+    ? ''
+    : 'This browser has no room to remember the textures. They stay until you close the page.'
+}
 async function load(e) {
   const f = e.target.files[0]
   e.target.value = ''
@@ -25,6 +30,7 @@ async function load(e) {
   error.value = ''
   try {
     await loadTextures(f)
+    keep(remember.value)
   } catch (x) {
     error.value = x.message || 'That file could not be read.'
   }
@@ -63,8 +69,17 @@ async function load(e) {
       </p>
       <p v-else class="mute">
         Previews use stand-in art. Load your own game file from <code>.minecraft/versions/</code> or a
-        resource pack. It stays in this browser.
+        resource pack. The file is read on this computer and never uploaded.
       </p>
+      <label class="keep">
+        <input
+          id="remember"
+          type="checkbox"
+          :checked="remember"
+          :disabled="busy"
+          @change="(keep($event.target.checked), ($event.target.checked = remember))"
+        />Remember my textures in this browser
+      </label>
       <p v-if="error" class="warn" role="alert">{{ error }}</p>
       <input ref="file" type="file" accept=".jar,.zip" hidden @change="load" />
       <div class="acts">
@@ -124,6 +139,18 @@ ul {
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 4px;
+}
+.keep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.keep input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
 }
 code {
   overflow-wrap: anywhere;

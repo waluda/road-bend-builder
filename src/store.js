@@ -277,6 +277,7 @@ export async function loadTextures(file) {
 }
 export function removeTextures() {
   textures.dropGame()
+  textures.setRemember(false)
   knownBlocks()
   rebuild()
   save()

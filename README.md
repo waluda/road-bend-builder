@@ -11,6 +11,8 @@ Make roads, highways and whole town layouts for Minecraft Java in your browser, 
 - **Versions:** pick any release from 1.21 to 26.3. Only blocks and presets from that version are shown.
 - **Exports:** Litematica, WorldEdit, structure blocks, PNG and `/fill` commands.
 
+**NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
+
 Everything runs in the browser. There is no server, account or tracking.
 
 ## Quick start
@@ -143,6 +145,9 @@ npm run build    # finished site in dist/
 2. Open **Settings > Pages** and set **Source** to **GitHub Actions**.
 3. Open **Actions**, pick **Deploy to GitHub Pages** and press **Run workflow**.
 
+To show a contact address on the page, open **Settings > Secrets and variables > Actions > Variables** and add
+`CONTACT_EMAIL`. Without it the page shows no address. Forks do not copy this variable.
+
 After that, every push to `main` updates the site. It works under any repository name.
 
 ## Where things are
@@ -165,7 +170,8 @@ After that, every push to `main` updates the site. It works under any repository
 
 This project contains no Minecraft textures. The previews use stand-in art drawn by code. You can load
 your own game `.jar` or a resource pack to see the real ones. The file is read in your browser and never
-uploaded. Please don't add game files or textures to this repository.
+uploaded. The textures are gone when you close the page, unless you tick **Remember my textures in this
+browser**. Please don't add game files or textures to this repository.
 
 ## Contributing
 
@@ -181,5 +187,4 @@ keep the "Made by waluda" line in the page.
 
 The bundled Figtree font uses the SIL Open Font License, and the Lucide icons use the ISC License.
 
-This is an unofficial tool. It is not made by, approved by or linked with Mojang or Microsoft.
 Minecraft is a trademark of Microsoft.

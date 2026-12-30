@@ -12,6 +12,7 @@ import SegmentedControl from './components/SegmentedControl.vue'
 import ShapePanel from './components/ShapePanel.vue'
 
 const repo = __REPO_URL__
+const contact = __CONTACT_EMAIL__
 const tabs = [
   { value: 'presets', label: 'Presets' },
   { value: 'shape', label: 'Shape' },
@@ -29,6 +30,9 @@ const tabs = [
         <a v-if="repo" :href="repo" target="_blank" rel="noopener"
           ><Code :size="16" aria-hidden="true" />Source</a
         >
+        <p class="notice">
+          Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
+        </p>
         <label class="version"
           >Minecraft
           <select
@@ -51,7 +55,9 @@ const tabs = [
         <p class="legal">
           Made by
           <a href="https://github.com/waluda/road-bend-builder" target="_blank" rel="noopener">waluda</a>.
-          Unofficial tool. Not made by or linked with Mojang or Microsoft.
+          <template v-if="contact"
+            >Contact: <a :href="'mailto:' + contact">{{ contact }}</a></template
+          >
         </p>
       </div>
       <ExportBar />
@@ -100,6 +106,13 @@ a:hover {
 }
 .tabs :deep(button) {
   padding: 0 6px;
+}
+.notice {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 600;
+  text-transform: uppercase;
 }
 .version {
   grid-column: 1 / -1;
