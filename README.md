@@ -168,6 +168,7 @@ After that, every push to `main` updates the site. It works under any repository
 | `src/lib/blocks.js` | The block list and game versions. Add both here |
 | `src/lib/textures.js` | Stand-in textures, and reading your own game file |
 | `src/lib/renderer.js` | Draws the preview from above and in 3D |
+| `src/lib/iso-gl.js` | Draws the 3D view on the graphics card. Without one, `renderer.js` does it |
 | `src/store.js` | Settings, undo and saving |
 | `src/components/` | The Vue interface |
 

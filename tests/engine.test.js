@@ -7,6 +7,7 @@ import { okStroke, strokeFrom } from '../src/lib/strokes.js'
 import { NEWEST, OLDEST, by } from '../src/lib/blocks.js'
 import { PLANS, cityStrokes } from '../src/lib/city.js'
 import { crossSection } from '../src/lib/highway.js'
+import { visibleFaces } from '../src/lib/iso-gl.js'
 import { HIGHWAYS, STYLES } from '../src/lib/presets.js'
 import { defaults, sanitize } from '../src/store.js'
 
@@ -287,5 +288,31 @@ describe('highways', () => {
   })
   it('knows every block that the ready-made ones use', () => {
     for (const h of HIGHWAYS) for (const id of Object.values(h.b)) expect(by[id]?.id).toBe(id)
+  })
+})
+
+describe('3D view', () => {
+  const faces = (M, vr) => {
+    const { data, shadows, count } = visibleFaces(M, vr)
+    const kinds = Array(8).fill(0)
+    for (let i = shadows; i < count; i++) kinds[data[i * 5 + 3]]++
+    return { shadows, kinds }
+  }
+  it('lists only the faces that can be seen', () => {
+    // A block of 3 by 2 by 2, without its hidden inside.
+    const M = { W: 3, L: 2, H: 2, g: new Uint8Array(12).fill(1), pal: [null, { id: 'stone' }] }
+    expect(faces(M, 0)).toEqual({ shadows: 6, kinds: [6, 6, 4, 0, 0, 0, 0, 0] })
+    expect(faces(M, 1)).toEqual({ shadows: 6, kinds: [6, 4, 6, 0, 0, 0, 0, 0] })
+  })
+  it('shows the same tops from every side', () => {
+    for (const o of [
+      { kh: 1, st: 2, lead: 3 },
+      { mode: 'highway', elev: 6, ramps: 1 },
+    ]) {
+      const M = build(make(o))
+      const tops = [0, 1, 2, 3].map((vr) => faces(M, vr).kinds)
+      for (const k of tops) expect([k[0], k[4]]).toEqual([tops[0][0], tops[0][4]])
+      if (o.kh) expect(tops[0][4]).toBeGreaterThan(0)
+    }
   })
 })

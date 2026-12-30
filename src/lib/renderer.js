@@ -1,8 +1,8 @@
 import { topAt, toWorld } from './geometry.js'
+import { LEFT, RIGHT, SHADOW, facesOf, renderIso } from './iso-gl.js'
 import { brushWidth, snap } from './strokes.js'
-import { tex } from './textures.js'
+import { mkc, tex } from './textures.js'
 
-const isSlab = (M, v) => (v === 7 || v === 8) && M.pal[v].slab
 const FONT = '600 13px "Figtree Variable", system-ui, sans-serif'
 
 /** Draws the model seen from above. `opts.ground` is false for the PNG export. */
@@ -123,73 +123,65 @@ function drawSizes(c, { M, S, cam }) {
   c.stroke()
 }
 
+/** The shadow as one small picture, a pixel per block. Drawing thousands of outlines at once is very slow. */
+let shade = {}
+function shadowOf(faces, color, vw, vl) {
+  if (shade.faces !== faces || shade.color !== color) {
+    const image = mkc(vw, vl)
+    const c = image.getContext('2d')
+    c.fillStyle = color
+    for (let i = 0; i < faces.shadows * 5; i += 5) c.fillRect(faces.data[i], faces.data[i + 2], 1, 1)
+    shade = { faces, color, image }
+  }
+  return shade.image
+}
+
 /** Draws the model in 3D (dimetric). `S.vr` counts quarter turns of the view. */
 export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
-  const { W, H, L, g } = M
-  const { x: X, y: Y, s: a } = cam
-  const vw = S.vr % 2 ? L : W
-  const vl = S.vr % 2 ? W : L
-  const turn = [
-    (x, z) => [x, z],
-    (x, z) => [W - 1 - z, x],
-    (x, z) => [W - 1 - x, L - 1 - z],
-    (x, z) => [z, L - 1 - x],
-  ][S.vr]
-  const at = (x, y, z) => {
-    if (x < 0 || z < 0 || x >= vw || z >= vl || y >= H) return 0
-    const [p, q] = turn(x, z)
-    return g[(y * L + q) * W + p]
-  }
-  // One texture pixel is one unit, so every face is drawn as 16 by 16.
-  const plane = (p, q, r, t, e, f) =>
-    c.setTransform((p * dpr) / 16, (q * dpr) / 16, (r * dpr) / 16, (t * dpr) / 16, e * dpr, f * dpr)
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.imageSmoothingEnabled = false
   c.fillStyle = colors.ground
   c.fillRect(0, 0, w, h)
+  // The shadow colour is black with one digit for how strong it is, such as #0003.
+  const fast = M.total && renderIso({ M, S, w, h, cam, dpr, shadow: parseInt(colors.shadow[4], 16) / 15 })
+  if (fast) return c.drawImage(fast, 0, 0, w, h)
+  const { W, H, L } = M
+  if (!M.total) return
+  const { x: X, y: Y, s: a } = cam
+  const faces = facesOf(M, S.vr)
+  // One texture pixel is one unit, so every face is drawn as 16 by 16.
+  const plane = (p, q, r, t, e, f) =>
+    c.setTransform((p * dpr) / 16, (q * dpr) / 16, (r * dpr) / 16, (t * dpr) / 16, e * dpr, f * dpr)
   plane(a, a / 2, -a, a / 2, X, Y)
-  c.beginPath()
-  for (let z = 0; z < vl; z++)
-    for (let x = 0; x < vw; x++) if (at(x, 0, z)) c.rect(x * 16 + H * 8, z * 16, 16, 16)
-  c.fillStyle = colors.shadow
-  c.fill()
+  const [vw, vl] = S.vr % 2 ? [L, W] : [W, L]
+  c.drawImage(shadowOf(faces, colors.shadow, vw, vl), H * 8, 0, vw * 16, vl * 16)
   const flat = a < 4
   const E = 16.4 // a hair over 16 hides the seams between blocks
-  for (let y = 0; y < H; y++)
-    for (let z = 0; z < vl; z++)
-      for (let x = 0; x < vw; x++) {
-        const v = at(x, y, z)
-        if (!v) continue
-        const sx = X + (x - z) * a
-        const sy = Y + ((x + z) * a) / 2 - y * a
-        if (sx < -a || sx > w + a || sy < -2 * a || sy > h + 2 * a) continue
-        const t = tex(M.pal[v].id)
-        const slab = isSlab(M, v)
-        const ht = slab ? 0.5 : 1
-        const ty = sy - ht * a
-        const hides = (n) => n && (slab || !isSlab(M, n))
-        const side = (image, color) => {
-          if (flat) {
-            c.fillStyle = color
-            c.fillRect(0, 0, E, 16 * ht)
-          } else c.drawImage(image, 0, 16 * (1 - ht), 16, 16 * ht, 0, 0, E, 16 * ht + 0.4)
-        }
-        if (!hides(at(x, y, z + 1))) {
-          plane(a, a / 2, 0, a, sx - a, ty + a / 2)
-          side(t.l, t.al)
-        }
-        if (!hides(at(x + 1, y, z))) {
-          plane(a, -a / 2, 0, a, sx, ty + a)
-          side(t.r, t.ar)
-        }
-        if (slab || !at(x, y + 1, z)) {
-          plane(a, a / 2, -a, a / 2, sx, ty)
-          if (flat) {
-            c.fillStyle = t.avg
-            c.fillRect(0, 0, E, E)
-          } else c.drawImage(t.top, 0, 0, E, E)
-        }
-      }
+  const art = M.pal.map((p) => p && tex(p.id))
+  const d = faces.data
+  // The list runs from back to front, so later faces cover earlier ones.
+  for (let i = faces.shadows * 5; i < d.length; i += 5) {
+    const x = d[i]
+    const y = d[i + 1]
+    const z = d[i + 2]
+    const sx = X + (x - z) * a
+    const sy = Y + ((x + z) * a) / 2 - y * a
+    if (sx < -a || sx > w + a || sy < -2 * a || sy > h + 2 * a) continue
+    const face = d[i + 3] & SHADOW
+    const ht = d[i + 3] > SHADOW ? 0.5 : 1
+    const t = art[d[i + 4]]
+    const ty = sy - ht * a
+    if (face === LEFT) plane(a, a / 2, 0, a, sx - a, ty + a / 2)
+    else if (face === RIGHT) plane(a, -a / 2, 0, a, sx, ty + a)
+    else plane(a, a / 2, -a, a / 2, sx, ty)
+    const side = face === LEFT || face === RIGHT
+    if (flat) {
+      c.fillStyle = face === LEFT ? t.al : face === RIGHT ? t.ar : t.avg
+      c.fillRect(0, 0, E, side ? 16 * ht : E)
+    } else if (side)
+      c.drawImage(face === LEFT ? t.l : t.r, 0, 16 * (1 - ht), 16, 16 * ht, 0, 0, E, 16 * ht + 0.4)
+    else c.drawImage(t.top, 0, 0, E, E)
+  }
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
 }
 
