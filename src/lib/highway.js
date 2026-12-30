@@ -54,11 +54,12 @@ const rampSize = (S) => {
 const shortest = (S) =>
   S.ramps && S.hs !== 1 ? Math.ceil(rampSize(S).need * (S.ramps === 3 || !S.one ? 2 : 1)) + 4 : 0
 
-/** Straights and S-bends grow when the chosen length has no room for the ramps or the turn. */
+/** Straights and S-bends grow, in steps of 16, when the chosen length has no room for the ramps or the turn. */
 export const lengthOf = (S) => {
   const shift = S.hs === 2 ? S.hshift : 0
   const gentle = Math.sqrt(6 * shift * (crossSection(S).width / 2 + 6))
-  return Math.ceil(Math.max(S.hlen, shift * 2, gentle, shortest(S)))
+  const least = Math.max(shift * 2, gentle, shortest(S))
+  return least > S.hlen ? Math.ceil(least / 16) * 16 : S.hlen
 }
 
 /** The middle of the road in local space, heading +y, as points with their distance from the start. */
@@ -223,7 +224,9 @@ export function rasterHighway(S, { toWorld, pathCells, mix }) {
     else if (!isRamp[n]) top[n] = 11
   }
   const period = S.dash + S.gap
-  const dashed = (n) => (((cells.get(n).s - total / 2 + S.dash / 2) % period) + period) % period < S.dash
+  // Both ends fall in the middle of a dash, so that the pattern carries on in the next piece.
+  const fit = (Math.max(1, Math.round(total / period)) * period) / total
+  const dashed = (n) => (cells.get(n).s * fit + S.dash / 2) % period < S.dash
   const on = (u, fn) => trace(beside(u), (n) => cells.has(n) && fn(n))
   for (const u of cut.dividers) on(u, (n) => dashed(n) && (top[n] = 5))
   // Beside a ramp the edge line is broken, because cars cross it there.

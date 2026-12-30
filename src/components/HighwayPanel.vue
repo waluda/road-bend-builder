@@ -1,7 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { RotateCcw } from '@lucide/vue'
-import { LENGTHS, S, change, resetAll } from '../store.js'
+import { LENGTHS, S, change, resetAll, setShape } from '../store.js'
 import { crossSection, lengthOf } from '../lib/highway.js'
 import RangeField from './RangeField.vue'
 import SegmentedControl from './SegmentedControl.vue'
@@ -19,7 +19,7 @@ const longer = computed(() => S.hs !== 1 && lengthOf(S) > S.hlen)
       label="Highway shape"
       :options="opt('Straight', 'Curve', 'S-bend')"
       :model-value="S.hs"
-      @update:model-value="change({ hs: $event })"
+      @update:model-value="setShape"
     />
     <template v-if="S.hs === 1">
       <RangeField name="r" label="Inner radius" />
@@ -61,14 +61,14 @@ const longer = computed(() => S.hs !== 1 && lengthOf(S) > S.hlen)
       <p v-if="!S.med" class="mute">Without a strip, a double line separates the directions.</p>
     </template>
     <hr />
-    <h2>Ramps</h2>
+    <h2>Exits</h2>
     <SelectField
       name="ramps"
       label="In each direction"
       :disabled="S.hs === 1"
       :options="opt('None', 'Exit', 'Entry', 'Exit and entry')"
     />
-    <p v-if="S.hs === 1" class="mute">Ramps work on straight highways and S-bends.</p>
+    <p v-if="S.hs === 1" class="mute">Exits work on straight highways and S-bends.</p>
     <hr />
     <h2>Height</h2>
     <RangeField name="elev" label="Raised above the ground" />

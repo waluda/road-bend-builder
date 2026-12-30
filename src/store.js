@@ -238,6 +238,9 @@ export const applyStyle = (style, extra) =>
     { ...style.patch, ...extra?.patch, b: { ...S.b, ...style.patch.b, ...extra?.b } },
     { fit: S.mode !== 'paint' },
   )
+/** Highway shape. The radius is shared with Bend mode, where it is often too tight for a highway. */
+export const setShape = (hs) =>
+  change(hs === 1 ? { hs, r: S.r < 16 ? 40 : S.r, lead: Math.max(S.lead, 8) } : { hs })
 export const newLayout = () => change({ cseed: (S.cseed % 9999) + 1 })
 /** Turns the town into painted strokes, so single streets can be changed. */
 export const paintTown = () =>

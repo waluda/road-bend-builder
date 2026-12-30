@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { S, applyStyle, versions } from '../store.js'
 import { HIGHWAYS, STYLES, TOWNS } from '../lib/presets.js'
 import { highwayThumb, planThumb, styleThumb } from '../lib/thumbs.js'
+import HighwayPiece from './HighwayPiece.vue'
 import PresetCard from './PresetCard.vue'
 
 const version = computed(() => versions.value.find((v) => v.value === S.ver)?.label)
@@ -40,8 +41,9 @@ const look = ({ w, sw, ...rest }) => rest
         />
       </div>
     </section>
+    <HighwayPiece v-if="S.mode === 'highway'" />
     <section v-if="highways.length">
-      <h2>Ready-made highways</h2>
+      <h2>Highway looks</h2>
       <div class="cards three">
         <PresetCard
           v-for="h in highways"

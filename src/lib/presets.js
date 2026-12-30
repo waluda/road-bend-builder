@@ -284,13 +284,13 @@ export const TOWNS = [
   town('castletown', 'Castle town', 'castle', { plan: 'ring', size: 128, plot: 22, sq: 24, vary: 45 }),
 ]
 
-/** Ready-made highways: measurements, a road style and the blocks around the road. */
+/** Highway looks: measurements across the road, a road style and the blocks around it. Shape, length and exits are
+    left alone, so that every piece of one look fits the others. */
 const highway = (id, name, styleId, o, b) => ({
   id,
   name,
   style: STYLES.find((s) => s.id === styleId),
   patch: {
-    hs: 0,
     one: 0,
     lanes: 2,
     lw: 3,
@@ -298,11 +298,9 @@ const highway = (id, name, styleId, o, b) => ({
     med: 3,
     mb: 1,
     wall: 1,
-    ramps: 0,
     elev: 0,
-    hlen: 96,
     dash: 4,
-    gap: 5,
+    gap: 4,
     ...o,
   },
   b: {
@@ -315,13 +313,6 @@ const highway = (id, name, styleId, o, b) => ({
 })
 export const HIGHWAYS = [
   highway('motorway', 'Motorway', 'highway', { lanes: 3, med: 5 }, { line: 'white_concrete' }),
-  highway(
-    'exits',
-    'With exits',
-    'highway',
-    { lanes: 2, ramps: 3, hlen: 160, med: 3 },
-    { line: 'white_concrete' },
-  ),
   highway(
     'express',
     'City expressway',
@@ -347,17 +338,10 @@ export const HIGHWAYS = [
     'desertway',
     'Desert highway',
     'worn',
-    { lanes: 2, med: 7, mb: 0, wall: 0, hs: 2, hlen: 128, hshift: 32 },
+    { lanes: 2, med: 7, mb: 0, wall: 0 },
     { shoulder: 'sand', median: 'red_sand', line: 'white_concrete' },
   ),
-  highway(
-    'curve',
-    'Wide curve',
-    'highway',
-    { lanes: 3, med: 3, hs: 1, r: 40, a: 90, lead: 12, side: 0, head: 0 },
-    { line: 'white_concrete' },
-  ),
-  highway('oneway', 'One way', 'street', { one: 1, lanes: 3, shd: 2, ramps: 1, hlen: 96 }, {}),
+  highway('oneway', 'One way', 'street', { one: 1, lanes: 3, shd: 2 }, {}),
   highway(
     'nether',
     'Nether highway',

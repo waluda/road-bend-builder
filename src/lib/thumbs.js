@@ -38,14 +38,10 @@ export function planThumb(key, patch) {
 }
 
 export function highwayThumb(key, patch) {
-  // A shorter piece, so that the lanes stay readable.
-  const size =
-    patch.hs === 1
-      ? { r: Math.min(patch.r, 14), lead: 4 }
-      : { hlen: 40, hshift: Math.min(patch.hshift || 0, 14) }
-  const S = { ...patch, ...size, mode: 'highway' }
-  return picture(key, { ...S, b: { ...defaults().b, ...S.b } }, 200, 200, (M) => {
-    const s = patch.hs === 0 && !patch.ramps ? 200 / M.W : 188 / Math.max(M.W, M.L)
-    return { s, x: 100 - (M.W * s) / 2, y: 100 - (M.L * s) / 2 }
+  // A short straight piece, so that the lanes stay readable.
+  const S = { ...patch, hs: 0, ramps: 0, hlen: 40, mode: 'highway', b: { ...defaults().b, ...patch.b } }
+  return picture(key, S, 200, 200, (M) => {
+    const s = 200 / M.W
+    return { s, x: 0, y: 100 - (M.L * s) / 2 }
   })
 }

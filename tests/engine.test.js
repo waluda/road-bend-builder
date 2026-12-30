@@ -245,6 +245,38 @@ describe('highways', () => {
           expect(seen.size).toBe(d.filter((_, n) => road(n)).length)
         }
   })
+  it('joins every piece of a look end to end', () => {
+    // The first four rows at each end, as seen when leaving the piece.
+    const ends = (S) => {
+      const M = build(S)
+      const d = deck(M, S)
+      const kind = (v) => (v === 2 || v === 10 ? 1 : v)
+      const line = (at) => (n) => Array.from({ length: Math.max(M.W, M.L) }, (_, i) => kind(at(i, n) || 0))
+      const row = (z) => line((i, n) => (i < M.W ? d[z(n) * M.W + i] : 0))
+      const first = S.hs === 1 ? line((i, n) => (i < M.L ? d[i * M.W + n] : 0)) : row((n) => n)
+      return [first, row((n) => M.L - 1 - n)].map((get) =>
+        [0, 1, 2, 3].map((n) =>
+          get(n)
+            .join()
+            .replace(/^(0,)+|(,0)+$/g, ''),
+        ),
+      )
+    }
+    for (const h of HIGHWAYS) {
+      const piece = (o) => way({ ...h.style.patch, ...h.patch, ...o, b: { ...defaults().b, ...h.b } })
+      const straight = ends(piece({ hs: 0 }))
+      expect(straight[0]).toEqual(straight[1])
+      for (const o of [
+        { hs: 0, hlen: 50 },
+        { hs: 0, ramps: 3 },
+        { hs: 2, hlen: 128, hshift: 32 },
+        { hs: 2, hlen: 128, hshift: 33, ramps: 3 },
+        { hs: 1, r: 40, lead: 8 },
+        { hs: 1, r: 17, lead: 12 },
+      ])
+        expect([h.id, o, ends(piece(o))]).toEqual([h.id, o, straight])
+    }
+  }, 30000)
   it('stands on pillars that reach the ground', () => {
     const M = build(way({ elev: 8 }))
     const area = M.W * M.L
