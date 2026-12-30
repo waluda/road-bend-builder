@@ -31,6 +31,8 @@ export const LIMITS = {
   hshift: [4, 96],
   elev: [0, 24],
   pgap: [8, 40],
+  yaw: [0, 360],
+  tilt: [10, 90],
 }
 
 /** Every setting. Short names keep saved states and undo steps small. */
@@ -79,7 +81,8 @@ export const defaults = () => ({
   nm: 'road-bend',
   fmt: 'litematic',
   view: 2, // 2 from above, 3 in 3D
-  vr: 0, // quarter turns of the 3D view
+  yaw: 45, // turn of the 3D view in degrees
+  tilt: 30, // height of the eye in 3D, 90 is straight from above
   tool: 'road', // road | line | block | erase | move
   bs: 3, // brush size
   bc: 9, // what the block tool paints, as a cell code
@@ -128,7 +131,6 @@ export function sanitize(o) {
     dash: LENGTHS,
     gap: LENGTHS,
     view: [2, 3],
-    vr: [0, 1, 2, 3],
     head: [0, 1, 2, 3],
     side: [0, 1],
     kh: [0, 1, 2],
@@ -195,15 +197,17 @@ export function look(patch, { fit = false } = {}) {
   if (fit) fitRequest.value++
   save()
 }
+/** Turns the 3D view. The blocks stay the same, so nothing is built again. Save when the drag ends. */
+export const turnView = (yaw, tilt) => Object.assign(S, { yaw: ((yaw % 360) + 360) % 360, tilt })
 export function setLive(stroke) {
   live = stroke
   rebuild()
 }
 function step(from, to) {
   if (!from.length) return
-  const { view, vr, tool, bs, bc, fmt, mode } = S
+  const { view, yaw, tilt, tool, bs, bc, fmt, mode } = S
   to.push(JSON.stringify(S))
-  Object.assign(S, sanitize(JSON.parse(from.pop())), { view, vr, tool, bs, bc, fmt })
+  Object.assign(S, sanitize(JSON.parse(from.pop())), { view, yaw, tilt, tool, bs, bc, fmt })
   last.key = ''
   live = null
   knownBlocks()

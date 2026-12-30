@@ -23,18 +23,22 @@ import {
   change,
   clearPainting,
   fitRequest,
+  LIMITS,
   look,
   model,
   raw,
   redo,
+  save,
   setLive,
   setTool,
+  turnView,
   ui,
   undo,
   newLayout,
 } from '../store.js'
 import { nameOf } from '../lib/blocks.js'
 import { topAt } from '../lib/geometry.js'
+import { turnCamera } from '../lib/iso-gl.js'
 import { drawIso, drawTop, fitCamera } from '../lib/renderer.js'
 import { lim, okStroke, strokeFrom } from '../lib/strokes.js'
 import { texUrl, texVersion } from '../lib/textures.js'
@@ -77,6 +81,9 @@ let h = 0
 let frame = 0
 let pointer = null
 let path = null
+let turning = false
+const turned = ref(false) // hides the hint after the first turn
+const touch = matchMedia('(pointer: coarse)').matches
 const fingers = new Map()
 
 function draw() {
@@ -116,6 +123,19 @@ function zoom(f, x = w / 2, y = h / 2) {
   cam = { s, x: x - (x - cam.x) * k, y: y - (y - cam.y) * k }
   draw()
 }
+function turn(yaw, tilt) {
+  const [low, high] = LIMITS.tilt
+  tilt = Math.min(high, Math.max(low, tilt))
+  cam = turnCamera({ M: model.value, S, w, h, cam, yaw, tilt })
+  turnView(yaw, tilt)
+  turned.value = true
+  draw()
+}
+function quarter() {
+  turn(S.yaw - 90, S.tilt)
+  save()
+  fit()
+}
 // The model is cropped to its blocks, so keep the ground still when the crop moves.
 watch(
   model,
@@ -151,6 +171,7 @@ function down(e) {
   canvas.value.setPointerCapture(e.pointerId)
   fingers.set(e.pointerId, spot(e))
   if (fingers.size > 1) return cancel()
+  turning = S.view === 3 && e.button === 0 && !e.shiftKey
   if (painting.value && e.button === 0) {
     pointer = spot(e)
     path = [world(pointer)]
@@ -173,8 +194,12 @@ function move(e) {
     if (fingers.size === 2) {
       const [, t] = [...fingers].find(([id]) => id !== e.pointerId)
       const far = (a) => Math.hypot(a[0] - t[0], a[1] - t[1]) || 1
-      zoom(far(n) / far(o), ...t)
-    } else {
+      // Two fingers move the view along with their middle.
+      cam.x += (n[0] - o[0]) / 2
+      cam.y += (n[1] - o[1]) / 2
+      zoom(far(n) / far(o), (n[0] + t[0]) / 2, (n[1] + t[1]) / 2)
+    } else if (turning) turn(S.yaw - (n[0] - o[0]) * 0.4, S.tilt + (n[1] - o[1]) * 0.3)
+    else {
       cam.x += n[0] - o[0]
       cam.y += n[1] - o[1]
       draw()
@@ -192,6 +217,7 @@ function move(e) {
 }
 function up(e) {
   fingers.delete(e.pointerId)
+  if (S.view === 3) save()
   if (!path) return
   const stroke = strokeFrom(raw(), path)
   path = null
@@ -208,7 +234,7 @@ function leave() {
   draw()
 }
 const wheel = (e) => zoom(Math.exp(-e.deltaY * 0.0015), e.offsetX, e.offsetY)
-const menu = (e) => S.mode === 'paint' && e.preventDefault()
+const menu = (e) => (S.mode === 'paint' || S.view === 3) && e.preventDefault()
 function reset() {
   clearPainting()
   ui.message = 'Painting cleared. Undo brings it back.'
@@ -266,7 +292,11 @@ onBeforeUnmount(() => {
     <canvas
       ref="canvas"
       :class="{ draw: painting }"
-      aria-label="Preview of your road. Drag to move or paint, scroll or pinch to zoom."
+      :aria-label="
+        S.view === 3
+          ? '3D preview of your road. Drag to turn, right-drag to move, scroll or pinch to zoom.'
+          : 'Preview of your road. Drag to move or paint, scroll or pinch to zoom.'
+      "
       @pointerdown="down"
       @pointermove="move"
       @pointerup="up"
@@ -281,9 +311,9 @@ onBeforeUnmount(() => {
           v-if="S.view === 3"
           class="float round"
           type="button"
-          aria-label="Rotate the view"
-          title="Rotate the view"
-          @click="look({ vr: (S.vr + 1) % 4 }, { fit: true })"
+          aria-label="Turn by a quarter"
+          title="Turn by a quarter"
+          @click="quarter"
         >
           <RotateCw :size="18" />
         </button>
@@ -366,7 +396,12 @@ onBeforeUnmount(() => {
         </button>
       </div>
     </div>
-    <p class="info">{{ over || summary }}</p>
+    <div class="info">
+      <p>{{ over || summary }}</p>
+      <p v-if="S.view === 3 && !turned">
+        {{ touch ? 'Drag to turn, two fingers to move' : 'Drag to turn, right-drag to move' }}
+      </p>
+    </div>
   </div>
 </template>
 
@@ -497,6 +532,12 @@ canvas.draw:active {
   left: 50%;
   top: 22px;
   translate: -50% 0;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+.info p {
   padding: 4px 12px;
   border-radius: 20px;
   background: #16181dd9;
@@ -504,7 +545,6 @@ canvas.draw:active {
   font-size: 13px;
   font-weight: 550;
   white-space: nowrap;
-  pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 @container (max-width: 859px) {

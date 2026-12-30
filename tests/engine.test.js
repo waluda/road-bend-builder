@@ -7,7 +7,7 @@ import { okStroke, strokeFrom } from '../src/lib/strokes.js'
 import { NEWEST, OLDEST, by } from '../src/lib/blocks.js'
 import { PLANS, cityStrokes } from '../src/lib/city.js'
 import { crossSection } from '../src/lib/highway.js'
-import { visibleFaces } from '../src/lib/iso-gl.js'
+import { turnCamera, viewOf, visibleFaces } from '../src/lib/iso-gl.js'
 import { HIGHWAYS, STYLES } from '../src/lib/presets.js'
 import { defaults, sanitize } from '../src/store.js'
 
@@ -98,15 +98,17 @@ it('ignores bad saved settings', () => {
     r: 9999,
     w: 'x',
     mode: 'nope',
-    vr: 7,
+    yaw: 999,
+    tilt: -5,
     b: { road: '<b>' },
     strokes: [{ t: 'road', w: 5, p: [1, NaN] }, null],
   })
-  expect([s.r, s.w, s.mode, s.vr, s.b.road, s.strokes.length]).toEqual([
+  expect([s.r, s.w, s.mode, s.yaw, s.tilt, s.b.road, s.strokes.length]).toEqual([
     128,
     7,
     'bend',
-    0,
+    360,
+    10,
     'gray_concrete',
     0,
   ])
@@ -303,6 +305,30 @@ describe('3D view', () => {
     const M = { W: 3, L: 2, H: 2, g: new Uint8Array(12).fill(1), pal: [null, { id: 'stone' }] }
     expect(faces(M, 0)).toEqual({ shadows: 6, kinds: [6, 6, 4, 0, 0, 0, 0, 0] })
     expect(faces(M, 1)).toEqual({ shadows: 6, kinds: [6, 4, 6, 0, 0, 0, 0, 0] })
+  })
+  it('turns smoothly past the quarters, around the middle of the screen', () => {
+    const M = build(make({ mode: 'highway', hlen: 60 }))
+    // Follow one corner of the grid through a full turn.
+    const corner = (S) => {
+      const v = viewOf(S, M)
+      const at = [
+        [0, 0],
+        [0, M.W],
+        [M.W, M.L],
+        [M.L, 0],
+      ][v.vr]
+      return v.place(at[0], 0, at[1])
+    }
+    let last = corner({ yaw: 0, tilt: 30 })
+    for (let yaw = 1; yaw <= 360; yaw++) {
+      const now = corner({ yaw, tilt: 30 })
+      expect(Math.hypot(now[0] - last[0], now[1] - last[1])).toBeLessThan(1)
+      last = now
+    }
+    // With the model in the middle of the screen, turning leaves the camera alone.
+    const cam = { s: 5, x: 400, y: 300 }
+    const next = turnCamera({ M, S: { yaw: 45, tilt: 30 }, w: 800, h: 600, cam, yaw: 170, tilt: 60 })
+    expect([next.x, next.y]).toEqual([400, 300])
   })
   it('shows the same tops from every side', () => {
     for (const o of [

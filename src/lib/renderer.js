@@ -1,5 +1,5 @@
 import { topAt, toWorld } from './geometry.js'
-import { LEFT, RIGHT, SHADOW, facesOf, renderIso } from './iso-gl.js'
+import { LEFT, RIGHT, SHADOW, edgeOf, facesOf, renderIso, viewOf } from './iso-gl.js'
 import { brushWidth, snap } from './strokes.js'
 import { mkc, tex } from './textures.js'
 
@@ -136,7 +136,7 @@ function shadowOf(faces, color, vw, vl) {
   return shade.image
 }
 
-/** Draws the model in 3D (dimetric). `S.vr` counts quarter turns of the view. */
+/** Draws the model in 3D, turned by `S.yaw` and seen from the height `S.tilt`. */
 export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
   c.imageSmoothingEnabled = false
@@ -145,17 +145,20 @@ export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
   // The shadow colour is black with one digit for how strong it is, such as #0003.
   const fast = M.total && renderIso({ M, S, w, h, cam, dpr, shadow: parseInt(colors.shadow[4], 16) / 15 })
   if (fast) return c.drawImage(fast, 0, 0, w, h)
-  const { W, H, L } = M
   if (!M.total) return
-  const { x: X, y: Y, s: a } = cam
-  const faces = facesOf(M, S.vr)
+  const v = viewOf(S, M)
+  const a = edgeOf(cam)
+  const faces = facesOf(M, v.vr)
+  const spot = (x, y, z) => v.place(x, y, z).map((n, i) => n * a + (i ? cam.y : cam.x))
+  // The three block edges on the screen: to the right, to the front and down.
+  const ex = [v.cos * a, v.up * v.sin * a]
+  const ez = [-v.sin * a, v.up * v.cos * a]
+  const ey = [0, v.out * a]
   // One texture pixel is one unit, so every face is drawn as 16 by 16.
-  const plane = (p, q, r, t, e, f) =>
-    c.setTransform((p * dpr) / 16, (q * dpr) / 16, (r * dpr) / 16, (t * dpr) / 16, e * dpr, f * dpr)
-  plane(a, a / 2, -a, a / 2, X, Y)
-  const [vw, vl] = S.vr % 2 ? [L, W] : [W, L]
-  c.drawImage(shadowOf(faces, colors.shadow, vw, vl), H * 8, 0, vw * 16, vl * 16)
-  const flat = a < 4
+  const plane = (p, q, [e, f]) => c.setTransform(...[...p, ...q].map((n) => (n * dpr) / 16), e * dpr, f * dpr)
+  plane(ex, ez, spot(v.shadow[0], 0, v.shadow[1]))
+  c.drawImage(shadowOf(faces, colors.shadow, v.vw, v.vl), 0, 0, v.vw * 16, v.vl * 16)
+  const flat = a < 5.6
   const E = 16.4 // a hair over 16 hides the seams between blocks
   const art = M.pal.map((p) => p && tex(p.id))
   const d = faces.data
@@ -164,22 +167,20 @@ export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
     const x = d[i]
     const y = d[i + 1]
     const z = d[i + 2]
-    const sx = X + (x - z) * a
-    const sy = Y + ((x + z) * a) / 2 - y * a
-    if (sx < -a || sx > w + a || sy < -2 * a || sy > h + 2 * a) continue
+    const [sx, sy] = spot(x, y, z)
+    if (sx < -2 * a || sx > w + 2 * a || sy < -2 * a || sy > h + 2 * a) continue
     const face = d[i + 3] & SHADOW
     const ht = d[i + 3] > SHADOW ? 0.5 : 1
     const t = art[d[i + 4]]
-    const ty = sy - ht * a
-    if (face === LEFT) plane(a, a / 2, 0, a, sx - a, ty + a / 2)
-    else if (face === RIGHT) plane(a, -a / 2, 0, a, sx, ty + a)
-    else plane(a, a / 2, -a, a / 2, sx, ty)
+    if (face === LEFT) plane(ex, ey, spot(x, y + ht, z + 1))
+    else if (face === RIGHT) plane([-ez[0], -ez[1]], ey, spot(x + 1, y + ht, z + 1))
+    else plane(ex, ez, spot(x, y + ht, z))
     const side = face === LEFT || face === RIGHT
+    const light = (face === LEFT) === !(v.vr % 2) // the same sides stay light when the model turns
     if (flat) {
-      c.fillStyle = face === LEFT ? t.al : face === RIGHT ? t.ar : t.avg
+      c.fillStyle = !side ? t.avg : light ? t.al : t.ar
       c.fillRect(0, 0, E, side ? 16 * ht : E)
-    } else if (side)
-      c.drawImage(face === LEFT ? t.l : t.r, 0, 16 * (1 - ht), 16, 16 * ht, 0, 0, E, 16 * ht + 0.4)
+    } else if (side) c.drawImage(light ? t.l : t.r, 0, 16 * (1 - ht), 16, 16 * ht, 0, 0, E, 16 * ht + 0.4)
     else c.drawImage(t.top, 0, 0, E, E)
   }
   c.setTransform(dpr, 0, 0, dpr, 0, 0)
@@ -187,15 +188,15 @@ export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
 
 /** The camera that shows the whole model, clear of the controls that float over the preview. */
 export function fitCamera({ M, S, w, h }) {
-  const { W, H, L } = M
+  const { W, L } = M
   const top = w <= 520 ? 108 : 72
   const bottom = w < 560 && S.mode === 'paint' ? 140 : 84
   const room = Math.max(80, h - top - bottom)
   if (S.view === 3) {
-    const vw = S.vr % 2 ? L : W
-    const vl = S.vr % 2 ? W : L
-    const s = Math.min(w / (vw + vl + 3), room / ((vw + vl) / 2 + H + 1), 44)
-    return { s, x: w / 2 - ((vw - vl) * s) / 2, y: top + room / 2 - (((vw + vl) / 2 - H) * s) / 2 }
+    // In 3D the camera is the place of the middle of the model.
+    const [wide, high] = viewOf(S, M).size
+    const s = Math.min(w / (wide + 2), room / (high + 1), 62) / Math.SQRT2
+    return { s, x: w / 2, y: top + room / 2 }
   }
   const empty = !M.total
   const pad = S.mode === 'paint' ? 1 : 3

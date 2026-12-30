@@ -10,10 +10,59 @@ export const RIGHT = 2
 export const SHADOW = 3
 
 let listed = {}
-/** The visible faces of a model, listed again only when the model or the turn changes. */
+/** The visible faces of a model, listed once for each quarter turn. */
 export function facesOf(M, vr) {
-  if (listed.M !== M || listed.vr !== vr) listed = { M, vr, ...visibleFaces(M, vr) }
-  return listed
+  if (listed.M !== M) listed = { M, turns: [] }
+  return (listed.turns[vr] ??= visibleFaces(M, vr))
+}
+
+/**
+ * How the model lies in the view. `yaw` is the turn and `tilt` the height of the eye, both in degrees. The grid is
+ * turned by quarters first, so that only the front, right and top of a block can ever be seen.
+ */
+export function viewOf(S, M) {
+  const yaw = ((S.yaw % 360) + 360) % 360
+  const vr = (4 - Math.floor(yaw / 90)) % 4
+  const rest = ((yaw % 90) * Math.PI) / 180
+  const tilt = (S.tilt * Math.PI) / 180
+  const [vw, vl] = vr % 2 ? [M.L, M.W] : [M.W, M.L]
+  const [cos, sin, up, out] = [Math.cos(rest), Math.sin(rest), Math.sin(tilt), Math.cos(tilt)]
+  // The shadow always falls to the same side of the model, whichever way it is turned.
+  const [mx, mz] = [
+    [1, 0],
+    [0, -1],
+    [-1, 0],
+    [0, 1],
+  ][vr]
+  return {
+    ...{ vr, vw, vl, cos, sin, up, out },
+    shadow: [(mx * M.H) / 2, (mz * M.H) / 2],
+    /** Screen position of a point, in blocks from the middle of the model. */
+    place: (x, y, z) => {
+      const [p, q, r] = [x - vw / 2, y - M.H / 2, z - vl / 2]
+      return [cos * p - sin * r, up * (sin * p + cos * r) - out * q]
+    },
+    /** Size of the whole model on the screen, in blocks. */
+    size: [cos * vw + sin * vl, up * (sin * vw + cos * vl) + out * M.H],
+  }
+}
+/** Length of a block edge on the screen for a camera scale. */
+export const edgeOf = (cam) => cam.s * Math.SQRT2
+
+/** The camera after turning, with the point in the middle of the screen kept in place. */
+export function turnCamera({ M, S, w, h, cam, yaw, tilt }) {
+  const k = edgeOf(cam)
+  const was = viewOf(S, M)
+  const a = (S.yaw * Math.PI) / 180
+  const b = (yaw * Math.PI) / 180
+  const right = (w / 2 - cam.x) / k
+  const down = (h / 2 - cam.y) / k / was.up
+  const keep = (v, size) => Math.min(size / 2, Math.max(-size / 2, v))
+  const x = keep(Math.cos(a) * right + Math.sin(a) * down, M.W)
+  const z = keep(Math.cos(a) * down - Math.sin(a) * right, M.L)
+  const at = (t, up) => [Math.cos(t) * x - Math.sin(t) * z, up * (Math.sin(t) * x + Math.cos(t) * z)]
+  const [p, q] = [at(a, was.up), at(b, Math.sin((tilt * Math.PI) / 180))]
+  return { s: cam.s, x: cam.x + (p[0] - q[0]) * k, y: cam.y + (p[1] - q[1]) * k }
 }
 /** Returns the visible faces as groups of five numbers: x, y, z, face (plus 4 for a slab) and palette code. */
 export function visibleFaces(M, vr) {
@@ -51,8 +100,12 @@ export function visibleFaces(M, vr) {
 const VERTEX = `#version 300 es
 layout(location = 0) in vec3 cell;
 layout(location = 1) in vec2 look; // face, palette code
-uniform vec4 cam;   // x, y, scale, height of the model
-uniform vec3 view;  // width, height, depth range
+uniform vec3 cam;    // x, y, length of a block edge
+uniform vec3 view;   // width, height, depth range
+uniform vec4 angle;  // cosine and sine of the turn, sine and cosine of the tilt
+uniform vec3 middle; // middle of the model
+uniform vec2 fall;   // where the shadow falls
+uniform float odd;   // 1 when the model is turned by one or three quarters
 out vec3 uv;
 flat out int shadow;
 void main() {
@@ -65,11 +118,12 @@ void main() {
   if (face == 0) p += vec3(q.x, tall, q.y);
   else if (face == 1) p += vec3(q.x, tall * (1.0 - q.y), 1.0);
   else if (face == 2) p += vec3(1.0, tall * (1.0 - q.y), 1.0 - q.x);
-  else p += vec3(q.x + cam.w * 0.5, 0.0, q.y);
-  uv = vec3(q.x, face == 0 ? q.y : 1.0 - tall + tall * q.y, look.y * 3.0 + float(face));
-  vec2 s = cam.xy + vec2(p.x - p.z, (p.x + p.z) * 0.5 - p.y) * cam.z;
-  // Along the line of sight x, y and z grow together, so their sum tells what is in front.
-  gl_Position = vec4(s.x / view.x * 2.0 - 1.0, 1.0 - s.y / view.y * 2.0, 1.0 - 2.0 * (p.x + p.y + p.z) / view.z, 1.0);
+  else p += vec3(q.x + fall.x, 0.0, q.y + fall.y);
+  uv = vec3(q.x, face == 0 ? q.y : 1.0 - tall + tall * q.y, look.y * 3.0 + (face > 0 && odd > 0.5 ? 3.0 - float(face) : float(face)));
+  p -= middle;
+  float near = angle.y * p.x + angle.x * p.z;
+  vec2 s = cam.xy + vec2(angle.x * p.x - angle.y * p.z, angle.z * near - angle.w * p.y) * cam.z;
+  gl_Position = vec4(s.x / view.x * 2.0 - 1.0, 1.0 - s.y / view.y * 2.0, -(angle.w * near + angle.z * p.y) / view.z, 1.0);
 }`
 const FRAGMENT = `#version 300 es
 precision mediump float;
@@ -122,8 +176,13 @@ function setup() {
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
-  const at = Object.fromEntries(['cam', 'view', 'dark'].map((n) => [n, gl.getUniformLocation(program, n)]))
-  return { canvas, gl, at, model: null, vr: -1, faces: null, art: '' }
+  const at = Object.fromEntries(
+    ['cam', 'view', 'angle', 'middle', 'fall', 'odd', 'dark'].map((n) => [
+      n,
+      gl.getUniformLocation(program, n),
+    ]),
+  )
+  return { canvas, gl, at, faces: null, art: '' }
 }
 
 /** Returns a see-through canvas with the model on it, or null when that is not possible. */
@@ -132,10 +191,10 @@ export function renderIso({ M, S, w, h, cam, dpr, shadow }) {
   if (state === undefined || (state && state.gl.isContextLost())) state = tries++ < 5 ? setup() : null
   if (!state) return null
   const { canvas, gl, at } = state
-  if (state.model !== M || state.vr !== S.vr) {
-    state.faces = facesOf(M, S.vr)
-    state.model = M
-    state.vr = S.vr
+  const v = viewOf(S, M)
+  const faces = facesOf(M, v.vr)
+  if (state.faces !== faces) {
+    state.faces = faces
     gl.bufferData(gl.ARRAY_BUFFER, state.faces.data, gl.DYNAMIC_DRAW)
   }
   const art = texVersion.value + M.pal.map((p) => p?.id).join()
@@ -172,8 +231,12 @@ export function renderIso({ M, S, w, h, cam, dpr, shadow }) {
   gl.clearColor(0, 0, 0, 0)
   gl.depthMask(true)
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-  gl.uniform4f(at.cam, cam.x, cam.y, cam.s, M.H)
-  gl.uniform3f(at.view, w, h, M.W + M.L + M.H * 2 + 2)
+  gl.uniform3f(at.cam, cam.x, cam.y, edgeOf(cam))
+  gl.uniform3f(at.view, w, h, M.W + M.L + M.H + 2)
+  gl.uniform4f(at.angle, v.cos, v.sin, v.up, v.out)
+  gl.uniform3f(at.middle, v.vw / 2, M.H / 2, v.vl / 2)
+  gl.uniform2f(at.fall, ...v.shadow)
+  gl.uniform1f(at.odd, v.vr % 2)
   gl.uniform1f(at.dark, shadow)
   const { shadows, count } = state.faces
   const draw = (from, n) => {

@@ -103,7 +103,8 @@ Use 90° or 180° curves for that, so that the ends stay square.
 - **Foundation:** up to 6 layers under the road.
 - **Blocks:** choose a block for each part. Two mix-in blocks can be scattered through the road surface.
 - **Materials:** block counts in stacks, a row-by-row list for building by hand, and `/fill` commands.
-- **View:** from above or in 3D.
+- **View:** from above or in 3D. In 3D, drag to turn and tilt, right-drag (or hold `Shift`) to move, and scroll to zoom.
+  On a touch screen, one finger turns and two fingers move and zoom.
 
 ## Presets
 
