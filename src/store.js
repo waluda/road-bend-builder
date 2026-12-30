@@ -154,7 +154,7 @@ export const raw = () => {
   return { ...s, strokes: toRaw(s.strokes), b: toRaw(s.b) }
 }
 export const model = shallowRef(build(raw()))
-export const ui = reactive({ undo: 0, redo: 0, picking: '', tab: 'presets', message: '' })
+export const ui = reactive({ undo: 0, redo: 0, picking: '', tab: 'presets', message: '', setup: '' }) // setup: '' while loading, then ask or done
 export const versions = ref(VERSIONS.map(([label, value]) => ({ label, value })))
 /** Bumped when the preview should show the whole model again. */
 export const fitRequest = ref(0)
@@ -287,4 +287,5 @@ export async function start() {
   knownBlocks()
   addVersion(S.ver, 'Loaded version')
   rebuild()
+  ui.setup = textures.gameName.value ? 'done' : 'ask'
 }

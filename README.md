@@ -17,8 +17,9 @@ Everything runs in the browser. There is no server, account or tracking.
 
 ## Quick start
 
-1. Open the [site](https://waluda.github.io/road-bend-builder/) and choose your Minecraft version.
-2. Pick **Bend**, **Paint**, **City** or **Highway** at the top left.
+1. Open the [site](https://waluda.github.io/road-bend-builder/) and choose your Minecraft version. You can also pick your
+   own game `.jar` to see the real textures, or continue without it.
+2. Pick **Bend**, **Paint**, **City** or **Highway** on the left.
 3. Choose a look under **Presets**, then adjust it under **Shape** and **Blocks**.
 4. Pick a file type and press **Download**.
 

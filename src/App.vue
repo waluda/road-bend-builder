@@ -1,15 +1,18 @@
 <script setup>
 import { Code } from '@lucide/vue'
-import { S, setVersion, ui, versions } from './store.js'
+import { S, ui } from './store.js'
 import BlockPicker from './components/BlockPicker.vue'
 import BlocksPanel from './components/BlocksPanel.vue'
 import ExportBar from './components/ExportBar.vue'
 import HighwayPanel from './components/HighwayPanel.vue'
 import MaterialsPanel from './components/MaterialsPanel.vue'
+import ModeRail from './components/ModeRail.vue'
 import PresetsPanel from './components/PresetsPanel.vue'
 import RoadStage from './components/RoadStage.vue'
 import SegmentedControl from './components/SegmentedControl.vue'
+import SetupPanel from './components/SetupPanel.vue'
 import ShapePanel from './components/ShapePanel.vue'
+import VersionSelect from './components/VersionSelect.vue'
 
 const repo = __REPO_URL__
 const contact = __CONTACT_EMAIL__
@@ -22,7 +25,8 @@ const tabs = [
 </script>
 
 <template>
-  <main>
+  <main :class="{ setup: ui.setup !== 'done' }">
+    <ModeRail />
     <RoadStage class="preview" :class="S.mode" />
     <aside>
       <header>
@@ -33,25 +37,24 @@ const tabs = [
         <p class="notice">
           Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.
         </p>
-        <label class="version"
-          >Minecraft
-          <select
-            id="version"
-            class="input"
-            :value="S.ver"
-            @change="setVersion(versions[$event.target.selectedIndex].value)"
-          >
-            <option v-for="v in versions" :key="v.value" :value="v.value">{{ v.label }}</option>
-          </select></label
-        >
-        <SegmentedControl v-model="ui.tab" class="tabs" label="Settings" :options="tabs" />
+        <label v-if="ui.setup === 'done'" class="version">Minecraft <VersionSelect /></label>
+        <SegmentedControl
+          v-if="ui.setup === 'done'"
+          v-model="ui.tab"
+          class="tabs"
+          label="Settings"
+          :options="tabs"
+        />
       </header>
       <div class="body">
-        <PresetsPanel v-if="ui.tab === 'presets'" />
-        <HighwayPanel v-else-if="ui.tab === 'shape' && S.mode === 'highway'" />
-        <ShapePanel v-else-if="ui.tab === 'shape'" />
-        <BlocksPanel v-else-if="ui.tab === 'blocks'" />
-        <MaterialsPanel v-else />
+        <SetupPanel v-if="ui.setup === 'ask'" />
+        <template v-else-if="ui.setup === 'done'">
+          <PresetsPanel v-if="ui.tab === 'presets'" />
+          <HighwayPanel v-else-if="ui.tab === 'shape' && S.mode === 'highway'" />
+          <ShapePanel v-else-if="ui.tab === 'shape'" />
+          <BlocksPanel v-else-if="ui.tab === 'blocks'" />
+          <MaterialsPanel v-else />
+        </template>
         <p class="legal">
           Made by
           <a href="https://github.com/waluda/road-bend-builder" target="_blank" rel="noopener">waluda</a>.
@@ -60,7 +63,7 @@ const tabs = [
           >
         </p>
       </div>
-      <ExportBar />
+      <ExportBar v-if="ui.setup === 'done'" />
     </aside>
     <BlockPicker />
   </main>
@@ -69,7 +72,7 @@ const tabs = [
 <style scoped>
 main {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(320px, 30vw, 380px);
+  grid-template-columns: 88px minmax(0, 1fr) clamp(320px, 30vw, 380px);
   height: 100%;
 }
 aside {
@@ -122,7 +125,7 @@ a:hover {
   gap: 12px;
   font-weight: 550;
 }
-.version select {
+.version :deep(select) {
   width: 130px;
 }
 .body {
@@ -139,10 +142,14 @@ a:hover {
   font-size: 13px;
   color: var(--mute);
 }
-@media (max-width: 719px) {
+@media (max-width: 799px) {
   main {
-    display: block;
+    display: flex;
+    flex-direction: column;
     height: auto;
+  }
+  .setup .preview {
+    order: 1;
   }
   .preview {
     height: 58vh;

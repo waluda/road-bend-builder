@@ -28,7 +28,6 @@ import {
   raw,
   redo,
   setLive,
-  setMode,
   setTool,
   ui,
   undo,
@@ -48,12 +47,6 @@ const TOOLS = [
   { value: 'block', label: 'Blocks', title: 'Paint blocks (P)', icon: Brush },
   { value: 'erase', label: 'Erase', title: 'Erase (E)', icon: Eraser },
   { value: 'move', label: 'Move', title: 'Move the view (H)', icon: Hand },
-]
-const MODES = [
-  { value: 'bend', label: 'Bend' },
-  { value: 'paint', label: 'Paint' },
-  { value: 'city', label: 'City' },
-  { value: 'highway', label: 'Highway' },
 ]
 const VIEWS = [
   { value: 2, label: 'From above', icon: Square },
@@ -283,13 +276,6 @@ onBeforeUnmount(() => {
       @contextmenu="menu"
     />
     <div class="top">
-      <SegmentedControl
-        class="float"
-        label="Mode"
-        :options="MODES"
-        :model-value="S.mode"
-        @update:model-value="setMode"
-      />
       <div class="right">
         <button
           v-if="S.view === 3"
@@ -416,8 +402,7 @@ canvas.draw:active {
   position: absolute;
   inset: 14px 14px auto;
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: flex-end;
   pointer-events: none;
 }
 .right {
@@ -533,15 +518,7 @@ canvas.draw:active {
     font-weight: 600;
   }
 }
-@container (max-width: 760px) {
-  .info {
-    top: 68px;
-  }
-}
 @container (max-width: 520px) {
-  .top :deep(.seg button) {
-    padding: 0 9px;
-  }
   .info {
     top: 68px;
   }
