@@ -2,17 +2,110 @@
 
 Make roads and whole town layouts for Minecraft Java in your browser, then paste them into your world.
 
-![Road bend builder](docs/screenshot.png)
+### [▶ Try me: waluda.github.io/road-bend-builder](https://waluda.github.io/road-bend-builder/)
 
-- **Bend mode:** set the inner radius, width, angle, straights, kerbs and centre line.
-- **Paint mode:** draw roads freehand or straight. Junctions join up by themselves.
-- **City mode:** six town plans, from city grids to crooked medieval streets. Edit any town by hand in Paint mode.
-- **Presets:** 25 road styles (modern, medieval and fantasy) and 9 ready-made towns.
+[![Road bend builder showing a medieval town](docs/screenshot.png)](https://waluda.github.io/road-bend-builder/)
+
+- **Three ways to build:** shape an exact bend, paint roads by hand, or generate a town.
+- **Presets:** 25 road styles and 9 ready-made towns.
 - **Versions:** pick any release from 1.21 to 26.3. Only blocks and presets from that version are shown.
-- **Real block names:** over 150 blocks built in, plus every standard full block from your own game file.
-- **Exports:** `.litematic` (Litematica), `.schem` (WorldEdit, FAWE), `.nbt` (structure blocks), PNG and `/fill` commands.
+- **Exports:** Litematica, WorldEdit, structure blocks, PNG and `/fill` commands.
 
 Everything runs in the browser. There is no server, account or tracking.
+
+## Quick start
+
+1. Open the [site](https://waluda.github.io/road-bend-builder/) and choose your Minecraft version.
+2. Pick **Bend**, **Paint** or **City** at the top left.
+3. Choose a look under **Presets**, then adjust it under **Shape** and **Blocks**.
+4. Pick a file type and press **Download**.
+
+## The tools
+
+### Bend
+
+For one curve with exact measurements.
+
+| Setting | What it does |
+| --- | --- |
+| Inner radius | Distance from the centre of the turn to the inside edge of the road, 0 to 128 blocks |
+| Road width | 1 to 32 blocks, without the kerb |
+| Angle | 5° to 360°. 90° is a quarter turn, 180° a U-turn and 360° a full ring |
+| Straight at each end | Adds up to 64 blocks of straight road before and after the bend |
+| Enters going, Turns | Which way the road faces, so it fits your world without rotating it |
+
+### Paint
+
+For drawing your own network from above. Kerbs and centre lines are added as you draw, and junctions open up
+by themselves.
+
+| Tool | Key | What it does |
+| --- | --- | --- |
+| Road | `B` | Draws a freehand road and smooths out hand shake. Click once for a round turning area, or finish where you started for a loop |
+| Straight | `L` | Draws a straight road. It locks to straight and diagonal lines when you are close |
+| Blocks | `P` | Paints single blocks, with a brush from 1 to 19 blocks wide |
+| Erase | `E` | Clears blocks |
+| Move | `H` | Drags the view. A right-drag or two fingers does the same with any tool |
+| Undo, Redo | `Ctrl+Z`, `Ctrl+Y` | Step back and forward |
+| Reset | | Clears the painting and keeps your settings |
+
+Road ends snap together when they are close. The width setting applies to the next road you draw. **Add the bend
+from Bend mode** puts your exact curve into the painting.
+
+### City
+
+For a whole street layout in one go.
+
+| Plan | What you get |
+| --- | --- |
+| City grid | Straight blocks with two main roads that cross |
+| Grid and avenue | The same, with a wide diagonal road through it |
+| Ring city | A roundabout with rings and spokes around it |
+| Suburb | One through road with crescents and dead ends |
+| Medieval town | Crooked streets inside an uneven ring road, around a square |
+| Village | A winding main road with a few lanes |
+
+Set the town size (48 to 240 blocks), the distance between streets, the main and side road widths and the central
+square. **Irregular** decides how far the streets stray from a tidy plan. **New layout** makes another version with
+the same settings, and **Edit in Paint** lets you change single streets by hand.
+
+### Settings for every mode
+
+- **Kerb:** thickness, height (level, half slab or full block), sides and stripes. **Worn edges** leaves out some
+  kerb blocks for an old or natural look.
+- **Centre line:** none, dashed or solid, with your own dash and gap length.
+- **Foundation:** up to 6 layers under the road.
+- **Blocks:** choose a block for each part. Two mix-in blocks can be scattered through the road surface.
+- **Materials:** block counts in stacks, a row-by-row list for building by hand, and `/fill` commands.
+- **View:** from above or in 3D.
+
+## Presets
+
+A preset sets the blocks, widths, kerb and markings together. You can change anything afterwards.
+
+![All road styles](docs/roads.png)
+
+| Group | Road styles |
+| --- | --- |
+| Modern | City street, Boulevard, Highway, Worn asphalt, Concrete kerb, Race track, Walking street, Bike path |
+| Medieval | Dirt track, Cobbled street, Market street, Village lane, Roman road, Castle road, Timber road, Brick lane, Forest path, Tuff road |
+| Fantasy | Desert road, Nether road, Ocean road, Resin road, Sulfur road, Cinnabar road, Poplar boardwalk |
+
+Most styles work in every version. Resin road needs 1.21.4, Sulfur road and Cinnabar road need 26.2, and Concrete
+kerb and Poplar boardwalk need 26.3.
+
+City mode also has ready-made towns, which combine a plan with a road style:
+
+![Ready-made towns](docs/towns.png)
+
+## Exports
+
+| File | Use it with | Where it goes |
+| --- | --- | --- |
+| `.litematic` | Litematica | `.minecraft/schematics` |
+| `.schem` | WorldEdit, FAWE | `config/worldedit/schematics` |
+| `.nbt` | Structure blocks, up to 48 blocks long | `generated/minecraft/structures` in your world |
+| `.png` | A plan to build from | Anywhere |
 
 ## Run it
 

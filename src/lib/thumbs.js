@@ -25,7 +25,7 @@ export function styleThumb({ id, patch }) {
   }
   return picture('style' + id, S, 208, 120, (M) => ({
     s: 8,
-    x: 104 - (M.ox + 0.5) * 8,
+    x: 104 - M.ox * 8,
     y: 60 - (M.oz + 0.5) * 8,
   }))
 }
