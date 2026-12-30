@@ -7,9 +7,9 @@ export const snap = ([x, z], w) =>
   w % 2 ? [Math.floor(lim(x)) + 0.5, Math.floor(lim(z)) + 0.5] : [Math.round(lim(x)), Math.round(lim(z))]
 export const okStroke = (q) =>
   !!q &&
-  ['road', 'block', 'erase'].includes(q.t) &&
+  ['road', 'block', 'erase', 'square'].includes(q.t) &&
   q.w >= 1 &&
-  q.w <= 32 &&
+  q.w <= (q.t == 'square' ? 64 : 32) &&
   Array.isArray(q.p) &&
   q.p.length > 1 &&
   q.p.length % 2 == 0 &&

@@ -146,7 +146,13 @@ export function litematic(M, S, name) {
       Metadata: C({
         Name: St(name),
         Author: St('Road bend builder'),
-        Description: St(S.mode == 'paint' ? 'Painted roads' : `Radius ${S.r}, width ${S.w}, ${S.a} degrees`),
+        Description: St(
+          S.mode == 'paint'
+            ? 'Painted roads'
+            : S.mode == 'city'
+              ? 'Town roads'
+              : `Radius ${S.r}, width ${S.w}, ${S.a} degrees`,
+        ),
         RegionCount: I(1),
         TotalBlocks: I(n),
         TotalVolume: I(vol),

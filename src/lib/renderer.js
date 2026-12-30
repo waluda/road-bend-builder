@@ -56,7 +56,7 @@ export function drawTop(c, { M, S, w, h, cam, dpr, colors, pointer, ground = tru
     }
   if (!ground) return
   if (S.mode === 'paint') drawBrush(c, { M, S, cam, pointer })
-  else drawSizes(c, { M, S, cam })
+  else if (S.mode === 'bend') drawSizes(c, { M, S, cam })
 }
 
 function drawBrush(c, { M, S, cam, pointer }) {
@@ -196,7 +196,7 @@ export function drawIso(c, { M, S, w, h, cam, dpr, colors }) {
 /** The camera that shows the whole model, clear of the controls that float over the preview. */
 export function fitCamera({ M, S, w, h }) {
   const { W, H, L } = M
-  const top = 72
+  const top = w < 560 ? 108 : 72
   const bottom = w < 560 && S.mode === 'paint' ? 140 : 84
   const room = Math.max(80, h - top - bottom)
   if (S.view === 3) {

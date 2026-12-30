@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import {
   Box,
   Brush,
+  Dices,
   Eraser,
   Hand,
   Maximize,
@@ -31,6 +32,7 @@ import {
   setTool,
   ui,
   undo,
+  newLayout,
 } from '../store.js'
 import { nameOf } from '../lib/blocks.js'
 import { topAt } from '../lib/geometry.js'
@@ -50,6 +52,7 @@ const TOOLS = [
 const MODES = [
   { value: 'bend', label: 'Bend' },
   { value: 'paint', label: 'Paint' },
+  { value: 'city', label: 'City' },
 ]
 const VIEWS = [
   { value: 2, label: 'From above', icon: Square },
@@ -354,6 +357,9 @@ onBeforeUnmount(() => {
         </button>
       </div>
       <div v-else class="float bar" role="group" aria-label="History">
+        <button v-if="S.mode === 'city'" type="button" class="named" @click="newLayout">
+          <Dices :size="18" />New layout
+        </button>
         <button type="button" title="Undo (Ctrl+Z)" aria-label="Undo" :disabled="!ui.undo" @click="undo">
           <Undo2 :size="20" />
         </button>

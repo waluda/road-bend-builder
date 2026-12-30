@@ -1,13 +1,14 @@
 <script setup>
 import { computed, nextTick, ref, watch } from 'vue'
 import { Search, X } from '@lucide/vue'
-import { S, setBlock, ui } from '../store.js'
+import { S, setBlock, ui, versions } from '../store.js'
 import { nameOf } from '../lib/blocks.js'
 import { blockList, texUrl } from '../lib/textures.js'
 import { SLOTS } from './slots.js'
 
 const dialog = ref(null)
 const query = ref('')
+const version = computed(() => versions.value.find((v) => v.value === S.ver)?.label)
 const title = computed(() => SLOTS.find((s) => s.id === ui.picking)?.label)
 const found = computed(() => {
   const q = query.value
@@ -15,7 +16,7 @@ const found = computed(() => {
     .toLowerCase()
     .replace(/^minecraft:/, '')
   return blockList.value.filter(
-    (b) => b.id.includes(q.replace(/\s+/g, '_')) || nameOf(b.id).toLowerCase().includes(q),
+    (b) => b.v <= S.ver && (b.id.includes(q.replace(/\s+/g, '_')) || nameOf(b.id).toLowerCase().includes(q)),
   )
 })
 watch(
@@ -64,7 +65,9 @@ const choose = (id) => {
             nameOf(b.id)
           }}
         </button>
-        <p v-if="!found.length" class="mute">No block matches that. Try part of the name, like "brick".</p>
+        <p v-if="!found.length" class="mute">
+          No block in {{ version }} matches that. Try part of the name, like "brick".
+        </p>
       </div>
     </div>
   </dialog>

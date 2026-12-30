@@ -1,8 +1,9 @@
 import { by } from './blocks.js'
+import { cityStrokes } from './city.js'
 import { hash } from './hash.js'
 
 /*
- * Cell codes in a raster: 1 road, 2 road mix-in, 3 kerb, 4 kerb stripe, 5 centre line, 9 free block.
+ * Cell codes in a raster: 1 road, 2 road mix-in, 3 kerb, 4 kerb stripe, 5 centre line, 9 free block, 10 second road mix-in.
  * The finished model adds 6 foundation, 7 kerb top, 8 kerb stripe top.
  */
 const R0 = Math.PI / 180
@@ -18,6 +19,16 @@ export const toWorld = (S, lx, ly) => {
   for (let i = 0; i < S.head; i++) [x, z] = [-z, x]
   return [x, z]
 }
+/* Which road block a cell gets. */
+const mix = (S, x, z) => {
+  if (!S.mix && !S.mix2) return 1
+  const h = hash(x, z, S.seed) * 100
+  return h < S.mix ? 2 : h < S.mix + S.mix2 ? 10 : 1
+}
+const isRoad = (c) => c === 1 || c === 2 || c === 5 || c === 10
+/* Worn edges lose some of their kerb blocks. */
+const worn = (S, x, z) => S.worn > 0 && hash(x, z, S.seed + 77) * 100 < S.worn
+
 export function rasterBend(S) {
   const { r, w, a, k, lead } = S,
     E = r + w + k + (a < 360 ? lead : 0) + 2,
@@ -78,7 +89,8 @@ export function rasterBend(S) {
       }
       if (!best) continue
       if (best == 5) cen.push([s, j * N + i])
-      if (best == 1 && S.mix && hash(i - E, j - E, S.seed) * 100 < S.mix) best = 2
+      if (best == 1) best = mix(S, i - E, j - E)
+      if (best == 3 && worn(S, i - E, j - E)) continue
       if (best == 3 && S.st && ((Math.floor(s / S.st) % 2) + 2) % 2) best = 4
       top[j * N + i] = best
       x0 = Math.min(x0, i)
@@ -94,7 +106,7 @@ export function rasterBend(S) {
       P = a >= 360 ? n / Math.max(1, Math.round(n / P0)) : P0
     cen.forEach(([, at], i) => {
       const u = (i - (n - 1) / 2) / P + (S.dash % 2 == n % 2 ? 0 : 0.5 / P)
-      if (Math.abs(u - Math.round(u)) * P >= S.dash / 2) top[at] = 1
+      if (Math.abs(u - Math.round(u)) * P >= S.dash / 2) top[at] = mix(S, (at % N) - E, ((at / N) | 0) - E)
     })
   }
   if (x1 < 0) {
@@ -104,7 +116,6 @@ export function rasterBend(S) {
 }
 
 /* Painted roads: each stroke is a path, laid down in order. */
-const mix = (S, x, z) => (S.mix && hash(x, z, S.seed) * 100 < S.mix ? 2 : 1)
 function pathCells(p, closed) {
   const o = []
   const put = (x, z) => {
@@ -157,6 +168,17 @@ export function rasterPaint(S, live) {
     SG = new Int8Array(N * NZ),
     CAP = new Uint8Array(N * NZ)
   for (const q of Q) {
+    if (q.t == 'square') {
+      const h = q.w / 2
+      for (let z = Math.floor(q.p[1] - h - S.k); z < q.p[1] + h + S.k; z++)
+        for (let x = Math.floor(q.p[0] - h - S.k); x < q.p[0] + h + S.k; x++) {
+          const n = (z - az) * N + x - ax,
+            d = Math.max(Math.abs(x + 0.5 - q.p[0]), Math.abs(z + 0.5 - q.p[1]))
+          if (d < h) top[n] = mixed(x, z)
+          else if (!top[n] && d < h + S.k && !worn(S, x, z)) top[n] = 3
+        }
+      continue
+    }
     const p = q.p,
       road = q.t == 'road',
       reach = q.w / 2 + (road ? S.k : 0) + 0.01,
@@ -201,7 +223,7 @@ export function rasterPaint(S, live) {
       run += len
     }
     const line = new Set()
-    if (road && S.ln && q.w > 2 && p.length > 2) {
+    if (road && S.ln && !q.n && q.w > 2 && p.length > 2) {
       const cs = pathCells(p, q.o)
       cs.forEach(([x, z], i) => {
         if (dashOn(S, i, cs.length, q.o)) line.add((z - az) * N + x - ax)
@@ -223,9 +245,14 @@ export function rasterPaint(S, live) {
         continue
       }
       if (CAP[n]) continue
-      if (d < h - 1e-4)
-        top[n] = was == 1 || was == 2 || was == 5 ? mixed(cx0, cz0) : line.has(n) ? 5 : mixed(cx0, cz0)
-      else if (S.k && d < h + S.k - 1e-4 && !was && !((S.ks == 1 && SG[n] > 0) || (S.ks == 2 && SG[n] < 0)))
+      if (d < h - 1e-4) top[n] = (q.n ? was == 5 : line.has(n) && !isRoad(was)) ? 5 : mixed(cx0, cz0)
+      else if (
+        S.k &&
+        d < h + S.k - 1e-4 &&
+        !was &&
+        !((S.ks == 1 && SG[n] > 0) || (S.ks == 2 && SG[n] < 0)) &&
+        !worn(S, cx0, cz0)
+      )
         top[n] = S.st && Math.floor(SS[n] / S.st) % 2 ? 4 : 3
     }
   }
@@ -257,7 +284,7 @@ function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
     H = bd + 1 + up,
     g = new Uint8Array(W * H * L),
     b = S.b
-  const slabOf = (id) => by[id]?.s,
+  const slabOf = (id) => (by[id]?.sv <= S.ver ? by[id].s : ''),
     pal = [
       null,
       { id: b.road },
@@ -270,6 +297,7 @@ function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
   const half = S.kh == 1
   ;[b.kerb, b.stripe].forEach((id, i) => (pal[7 + i] = { id, slab: (half && slabOf(id)) || '' }))
   pal[9] = { id: b.free }
+  pal[10] = { id: b.mixc }
   const msg = half && k ? [b.kerb, ...(S.st ? [b.stripe] : [])].filter((id) => !slabOf(id)) : []
   for (let z = 0; z < L; z++)
     for (let x = 0; x < W; x++) {
@@ -284,7 +312,10 @@ function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
   return { W, H, L, g, ox: ex - x0, oz: ez - z0, pal, total, noSlab: [...new Set(msg)] }
 }
 
-export const build = (S, live) => stack(S, S.mode == 'paint' ? rasterPaint(S, live) : rasterBend(S))
+export function build(S, live) {
+  if (S.mode == 'bend') return stack(S, rasterBend(S))
+  return stack(S, rasterPaint(S.mode == 'city' ? { ...S, strokes: cityStrokes(S) } : S, live))
+}
 export const topAt = (M, x, z) => {
   for (let y = M.H - 1; y >= 0; y--) {
     const v = M.g[(y * M.L + z) * M.W + x]

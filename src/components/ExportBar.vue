@@ -1,9 +1,8 @@
 <script setup>
 import { Download } from '@lucide/vue'
-import { S, look, save, ui, versions } from '../store.js'
+import { S, look, save, ui } from '../store.js'
 import { FORMATS, download } from '../export.js'
 import SegmentedControl from './SegmentedControl.vue'
-import SelectField from './SelectField.vue'
 </script>
 
 <template>
@@ -14,19 +13,16 @@ import SelectField from './SelectField.vue'
       :model-value="S.fmt"
       @update:model-value="look({ fmt: $event })"
     />
-    <div class="pair">
-      <label class="field"
-        >File name<input
-          id="filename"
-          v-model="S.nm"
-          class="input"
-          type="text"
-          maxlength="60"
-          spellcheck="false"
-          @input="save"
-      /></label>
-      <SelectField name="ver" label="Minecraft version" :options="versions" quiet />
-    </div>
+    <label class="field"
+      >File name<input
+        id="filename"
+        v-model="S.nm"
+        class="input"
+        type="text"
+        maxlength="60"
+        spellcheck="false"
+        @input="save"
+    /></label>
     <button class="btn primary wide" type="button" @click="download">
       <Download :size="18" />Download .{{ S.fmt }}
     </button>

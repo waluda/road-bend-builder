@@ -1,5 +1,6 @@
 import { reactive, ref, shallowRef, toRaw } from 'vue'
-import { by, BUILT_IN, BLOCKS, VERSIONS } from './lib/blocks.js'
+import { by, hasBlock, nameOf, NEWEST, OLDEST, VERSIONS } from './lib/blocks.js'
+import { cityStrokes, PLANS } from './lib/city.js'
 import { bendStroke, build } from './lib/geometry.js'
 import { okStroke } from './lib/strokes.js'
 import * as textures from './lib/textures.js'
@@ -15,11 +16,19 @@ export const LIMITS = {
   lead: [0, 64],
   base: [0, 6],
   mix: [0, 60],
+  mix2: [0, 40],
+  worn: [0, 80],
+  size: [48, 240],
+  plot: [12, 64],
+  sw: [1, 21],
+  vary: [0, 100],
+  sq: [0, 48],
 }
 
 /** Every setting. Short names keep saved states and undo steps small. */
 export const defaults = () => ({
-  mode: 'bend', // bend | paint
+  format: 2, // raised when saved settings need converting
+  mode: 'bend', // bend | paint | city
   r: 5, // inner radius
   w: 7, // road width
   a: 90, // angle in degrees
@@ -35,8 +44,17 @@ export const defaults = () => ({
   gap: 3,
   base: 0, // foundation depth
   mix: 0, // percent of the road that uses the mix-in block
+  mix2: 0, // percent that uses the second mix-in block
+  worn: 0, // percent of kerb blocks left out
   seed: 1,
-  ver: 4189, // Minecraft data version written to the file
+  plan: 'grid', // town plan, see lib/city.js
+  size: 128, // town size in blocks
+  plot: 24, // distance between streets
+  sw: 5, // side road width
+  vary: 30, // how irregular the town is
+  sq: 0, // size of the central square
+  cseed: 1,
+  ver: NEWEST, // Minecraft data version written to the file
   nm: 'road-bend',
   fmt: 'litematic',
   view: 2, // 2 from above, 3 in 3D
@@ -48,6 +66,7 @@ export const defaults = () => ({
   b: {
     road: 'gray_concrete',
     mixb: 'andesite',
+    mixc: 'gravel',
     kerb: 'smooth_stone',
     stripe: 'red_concrete',
     line: 'white_concrete',
@@ -64,10 +83,14 @@ export function sanitize(o) {
   if (!o || typeof o !== 'object') return s
   for (const k in s) if (k !== 'b' && k !== 'strokes' && typeof o[k] === typeof s[k]) s[k] = o[k]
   for (const k in s.b) if (/^[a-z0-9_]+$/.test(o.b?.[k] || '')) s.b[k] = o.b[k]
+  if (o.format !== s.format) s.ver = NEWEST
+  s.format = defaults().format
+  if (s.ver < OLDEST) s.ver = OLDEST
   for (const k in LIMITS) s[k] = clamp(k, s[k])
   if (Array.isArray(o.strokes)) s.strokes = o.strokes.filter(okStroke)
   const allowed = {
-    mode: ['bend', 'paint'],
+    mode: ['bend', 'paint', 'city'],
+    plan: PLANS.map((p) => p.value),
     tool: ['road', 'line', 'block', 'erase', 'move'],
     fmt: ['litematic', 'schem', 'nbt', 'png'],
     bc: [9, 1, 3, 4, 5],
@@ -101,7 +124,7 @@ export const raw = () => {
   return { ...s, strokes: toRaw(s.strokes), b: toRaw(s.b) }
 }
 export const model = shallowRef(build(raw()))
-export const ui = reactive({ undo: 0, redo: 0, picking: '', tab: 'shape', message: '' })
+export const ui = reactive({ undo: 0, redo: 0, picking: '', tab: 'presets', message: '' })
 export const versions = ref(VERSIONS.map(([label, value]) => ({ label, value })))
 /** Bumped when the preview should show the whole model again. */
 export const fitRequest = ref(0)
@@ -122,7 +145,7 @@ const rebuild = () => (model.value = build(raw(), live))
 const count = () => ((ui.undo = past.length), (ui.redo = future.length))
 
 /** Changes the build. Rapid changes with the same `key` (a slider drag) become one undo step. */
-export function change(patch, { key = '', fit = S.mode === 'bend' } = {}) {
+export function change(patch, { key = '', fit = S.mode !== 'paint' } = {}) {
   const now = Date.now()
   if (!key || key !== last.key || now - last.at > 900) past = [...past.slice(-79), JSON.stringify(S)]
   last = { key, at: now }
@@ -155,7 +178,7 @@ function step(from, to) {
   live = null
   knownBlocks()
   rebuild()
-  if (S.mode === 'bend' || mode !== S.mode) fitRequest.value++
+  if (S.mode !== 'paint' || mode !== S.mode) fitRequest.value++
   count()
   save()
 }
@@ -165,6 +188,7 @@ export const redo = () => step(future, past)
 export const setBlock = (slot, id) => {
   const on = {
     mixb: { mix: S.mix || 15 },
+    mixc: { mix2: S.mix2 || 10 },
     base: { base: S.base || 1 },
     line: { ln: S.ln || 1 },
     kerb: { k: S.k || 1 },
@@ -178,12 +202,35 @@ export const clearPainting = () => change({ strokes: [] }, { fit: true })
 export const addBend = () => change({ strokes: [...toRaw(S.strokes), bendStroke(raw())] }, { fit: true })
 export const setMode = (mode) =>
   mode !== S.mode && look(mode === 'paint' ? { mode, view: 2 } : { mode }, { fit: true })
+/** Applies a road style, or a whole town when `town` is given. Free block and version stay as they are. */
+export const applyStyle = (style, town) =>
+  change(
+    { ...style.patch, ...town?.patch, b: { ...style.patch.b, free: S.b.free } },
+    { fit: S.mode !== 'paint' },
+  )
+export const newLayout = () => change({ cseed: (S.cseed % 9999) + 1 })
+/** Turns the town into painted strokes, so single streets can be changed. */
+export const paintTown = () =>
+  change({ mode: 'paint', view: 2, tool: 'road', strokes: cityStrokes(raw()) }, { fit: true })
 export const setTool = (tool) => look({ tool, view: 2 }, { fit: S.view !== 2 })
 
 /* ---------- the player's own textures ---------- */
 function knownBlocks() {
   const d = defaults().b
-  for (const k in S.b) if (!by[S.b[k]]) S.b[k] = d[k]
+  for (const k in S.b) if (!hasBlock(S.b[k], S.ver)) S.b[k] = d[k]
+}
+/** Switches the game version and swaps out blocks that it does not have. */
+export function setVersion(ver) {
+  const d = defaults().b
+  const b = { ...S.b }
+  const gone = Object.keys(b).filter((k) => !hasBlock(b[k], ver))
+  const names = [...new Set(gone.map((k) => nameOf(b[k])))]
+  for (const k of gone) b[k] = d[k]
+  change({ ver, b }, { fit: false })
+  const label = versions.value.find((v) => v.value === ver)?.label
+  ui.message = names.length
+    ? `${names.join(', ')}: not in ${label}, so replaced. Undo brings the old version back.`
+    : ''
 }
 function addVersion(value, label) {
   if (!versions.value.some((v) => v.value === value)) versions.value = [{ value, label }, ...versions.value]
@@ -210,4 +257,3 @@ export async function start() {
   addVersion(S.ver, 'Loaded version')
   rebuild()
 }
-export { BUILT_IN, BLOCKS }

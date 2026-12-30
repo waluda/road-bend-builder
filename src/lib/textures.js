@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import { BLOCKS, BUILT_IN, by } from './blocks.js'
+import { BLOCKS, BUILT_IN, OLDEST, by, sinceOf } from './blocks.js'
 import { hash } from './hash.js'
 import { unzip } from './zip.js'
 
@@ -128,7 +128,7 @@ const slabId = (id, has) =>
 function addGame(list, name) {
   for (const g of list) {
     if (!by[g.id]) {
-      const b = { id: g.id, c: '888888', k: 'r', s: g.s || '', v: 0 }
+      const b = { id: g.id, c: '888888', k: 'r', s: g.s || '', v: sinceOf(g.id), sv: sinceOf(g.s || g.id) }
       BLOCKS.push(b)
       by[g.id] = b
     }
@@ -226,7 +226,7 @@ export async function loadGame(f) {
   )
   try {
     const v = await jd('version.json')
-    if (Number.isInteger(v.world_version) && v.world_version >= 2975)
+    if (Number.isInteger(v.world_version) && v.world_version >= OLDEST)
       return { version: v.world_version, name: String(v.name || v.world_version) }
   } catch {}
   return null

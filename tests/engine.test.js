@@ -4,6 +4,9 @@ import { bendStroke, build } from '../src/lib/geometry.js'
 import { fillCommands, materials } from '../src/lib/lists.js'
 import { gzip, litematic, packBits, schem } from '../src/lib/nbt.js'
 import { okStroke, strokeFrom } from '../src/lib/strokes.js'
+import { NEWEST, OLDEST, by } from '../src/lib/blocks.js'
+import { PLANS, cityStrokes } from '../src/lib/city.js'
+import { STYLES } from '../src/lib/presets.js'
 import { defaults, sanitize } from '../src/store.js'
 
 const make = (o = {}) => ({ ...defaults(), ...o })
@@ -30,8 +33,8 @@ describe('bends', () => {
     const M = build(make({ kh: 1 }))
     expect(M.H).toBe(2)
     expect(materials(M).some((m) => m.key === 'smooth_stone_slab')).toBe(true)
-    const b = { ...defaults().b, kerb: 'white_concrete' }
-    expect(build(make({ kh: 1, b })).noSlab).toEqual(['white_concrete'])
+    const b = { ...defaults().b, kerb: 'gravel' }
+    expect(build(make({ kh: 1, b })).noSlab).toEqual(['gravel'])
   })
 })
 
@@ -105,4 +108,74 @@ it('ignores bad saved settings', () => {
     'gray_concrete',
     0,
   ])
+})
+
+describe('towns', () => {
+  const reach = (M) => {
+    // Every street has to connect: flood the road from its first block.
+    const road = (i) => [1, 2, 5, 10].includes(M.g[i])
+    const start = M.g.findIndex((_, i) => road(i))
+    const seen = new Set([start])
+    const todo = [start]
+    while (todo.length) {
+      const i = todo.pop()
+      const x = i % M.W
+      for (const n of [x ? i - 1 : -1, x < M.W - 1 ? i + 1 : -1, i - M.W, i + M.W])
+        if (n >= 0 && n < M.W * M.L && !seen.has(n) && road(n)) {
+          seen.add(n)
+          todo.push(n)
+        }
+    }
+    return [seen.size, M.g.filter((_, i) => road(i)).length]
+  }
+  it.each(PLANS.map((p) => p.value))('%s is one connected network that fits its size', (plan) => {
+    for (let i = 0; i < 60; i++) {
+      const size = 48 + ((i * 37) % 193)
+      const S = make({
+        mode: 'city',
+        plan,
+        size,
+        plot: 12 + ((i * 7) % 50),
+        vary: (i * 23) % 101,
+        cseed: i,
+        sq: (i * 5) % 40,
+        w: 3 + (i % 9),
+        sw: 2 + (i % 4),
+      })
+      const strokes = cityStrokes(S)
+      expect(strokes.every(okStroke)).toBe(true)
+      const M = build(S)
+      const [joined, all] = reach(M)
+      expect([plan, i, joined]).toEqual([plan, i, all])
+      expect(Math.max(M.W, M.L)).toBeLessThanOrEqual(size + 2 * S.w + 2 * S.sw + 12)
+    }
+  })
+  it('stays the same when it is moved to Paint', () => {
+    const S = make({ mode: 'city', plan: 'old', sq: 15 })
+    const saved = sanitize(JSON.parse(JSON.stringify({ ...S, mode: 'paint', strokes: cityStrokes(S) })))
+    expect(build(saved).total).toBe(build(S).total)
+  })
+})
+
+describe('versions', () => {
+  it('knows every block that a style uses', () => {
+    for (const s of STYLES) for (const id of Object.values(s.patch.b)) expect(by[id]?.id).toBe(id)
+  })
+  it('offers medieval and modern roads in 1.21, and more in 26.3', () => {
+    const count = (v) => STYLES.filter((s) => s.since <= v).length
+    expect(STYLES.filter((s) => s.group === 'Medieval').every((s) => s.since <= OLDEST)).toBe(true)
+    expect(count(NEWEST)).toBe(STYLES.length)
+    expect(count(OLDEST)).toBeLessThan(count(4189))
+    expect(count(4189)).toBeLessThan(count(4903))
+  })
+  it('only uses concrete slabs where they exist', () => {
+    const b = { ...defaults().b, kerb: 'white_concrete' }
+    expect(build(make({ kh: 1, b })).noSlab).toEqual([])
+    expect(build(make({ kh: 1, b, ver: 4903 })).noSlab).toEqual(['white_concrete'])
+  })
+  it('moves old saved settings to the newest version', () => {
+    expect(sanitize({ ver: 4189 }).ver).toBe(NEWEST)
+    expect(sanitize({ format: 2, ver: 4189 }).ver).toBe(4189)
+    expect(sanitize({ format: 2, ver: 100 }).ver).toBe(OLDEST)
+  })
 })

@@ -1,16 +1,18 @@
 <script setup>
 import { Code } from '@lucide/vue'
-import { S, ui } from './store.js'
+import { S, setVersion, ui, versions } from './store.js'
 import BlockPicker from './components/BlockPicker.vue'
 import BlocksPanel from './components/BlocksPanel.vue'
 import ExportBar from './components/ExportBar.vue'
 import MaterialsPanel from './components/MaterialsPanel.vue'
+import PresetsPanel from './components/PresetsPanel.vue'
 import RoadStage from './components/RoadStage.vue'
 import SegmentedControl from './components/SegmentedControl.vue'
 import ShapePanel from './components/ShapePanel.vue'
 
 const repo = __REPO_URL__
 const tabs = [
+  { value: 'presets', label: 'Presets' },
   { value: 'shape', label: 'Shape' },
   { value: 'blocks', label: 'Blocks' },
   { value: 'materials', label: 'Materials' },
@@ -26,10 +28,22 @@ const tabs = [
         <a v-if="repo" :href="repo" target="_blank" rel="noopener"
           ><Code :size="16" aria-hidden="true" />Source</a
         >
+        <label class="version"
+          >Minecraft
+          <select
+            id="version"
+            class="input"
+            :value="S.ver"
+            @change="setVersion(versions[$event.target.selectedIndex].value)"
+          >
+            <option v-for="v in versions" :key="v.value" :value="v.value">{{ v.label }}</option>
+          </select></label
+        >
         <SegmentedControl v-model="ui.tab" class="tabs" label="Settings" :options="tabs" />
       </header>
       <div class="body">
-        <ShapePanel v-if="ui.tab === 'shape'" />
+        <PresetsPanel v-if="ui.tab === 'presets'" />
+        <ShapePanel v-else-if="ui.tab === 'shape'" />
         <BlocksPanel v-else-if="ui.tab === 'blocks'" />
         <MaterialsPanel v-else />
         <p class="legal">
@@ -81,6 +95,20 @@ a:hover {
 }
 .tabs {
   grid-column: 1 / -1;
+}
+.tabs :deep(button) {
+  padding: 0 6px;
+}
+.version {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 550;
+}
+.version select {
+  width: 130px;
 }
 .body {
   flex: 1;

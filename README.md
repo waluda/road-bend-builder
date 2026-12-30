@@ -1,12 +1,15 @@
 # Road bend builder
 
-Make curved roads for Minecraft Java in your browser, then paste them into your world.
+Make roads and whole town layouts for Minecraft Java in your browser, then paste them into your world.
 
 ![Road bend builder](docs/screenshot.png)
 
 - **Bend mode:** set the inner radius, width, angle, straights, kerbs and centre line.
 - **Paint mode:** draw roads freehand or straight. Junctions join up by themselves.
-- **Real block names:** over 130 blocks built in, plus every standard full block from your own game file.
+- **City mode:** six town plans, from city grids to crooked medieval streets. Edit any town by hand in Paint mode.
+- **Presets:** 25 road styles (modern, medieval and fantasy) and 9 ready-made towns.
+- **Versions:** pick any release from 1.21 to 26.3. Only blocks and presets from that version are shown.
+- **Real block names:** over 150 blocks built in, plus every standard full block from your own game file.
 - **Exports:** `.litematic` (Litematica), `.schem` (WorldEdit, FAWE), `.nbt` (structure blocks), PNG and `/fill` commands.
 
 Everything runs in the browser. There is no server, account or tracking.
@@ -35,9 +38,11 @@ After that, every push to `main` updates the site. It works under any repository
 | Path | What it does |
 | --- | --- |
 | `src/lib/geometry.js` | Turns settings and painted strokes into blocks |
+| `src/lib/city.js` | Draws the town plans |
+| `src/lib/presets.js` | Road styles and ready-made towns. Add presets here |
 | `src/lib/strokes.js` | Smooths and snaps what you draw |
 | `src/lib/nbt.js` | Writes the schematic files |
-| `src/lib/blocks.js` | The built-in block list. Add blocks here |
+| `src/lib/blocks.js` | The block list and game versions. Add both here |
 | `src/lib/textures.js` | Stand-in textures, and reading your own game file |
 | `src/lib/renderer.js` | Draws the preview from above and in 3D |
 | `src/store.js` | Settings, undo and saving |

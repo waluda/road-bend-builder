@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { ChevronRight, Shuffle, Upload, X } from '@lucide/vue'
-import { S, change, loadTextures, removeTextures, ui, versions } from '../store.js'
-import { by, nameOf } from '../lib/blocks.js'
+import { S, change, loadTextures, removeTextures, ui } from '../store.js'
+import { nameOf } from '../lib/blocks.js'
 import { blockList, gameName, texUrl } from '../lib/textures.js'
 import RangeField from './RangeField.vue'
 import { SLOTS } from './slots.js'
@@ -17,10 +17,6 @@ const slots = computed(() =>
     off: s.off(S),
   })),
 )
-const late = computed(() => [
-  ...new Set(slots.value.filter((s) => !s.off && (by[s.block]?.v || 0) > S.ver).map((s) => nameOf(s.block))),
-])
-const version = computed(() => versions.value.find((v) => v.value === S.ver)?.label)
 async function load(e) {
   const f = e.target.files[0]
   e.target.value = ''
@@ -50,10 +46,10 @@ async function load(e) {
         </button>
       </li>
     </ul>
-    <p v-if="late.length" class="warn">{{ late.join(', ') }} does not exist yet in {{ version }}.</p>
     <RangeField name="mix" label="Mix-in amount" unit="%" :fit="false" />
+    <RangeField name="mix2" label="Second mix-in amount" unit="%" :fit="false" />
     <button
-      v-if="S.mix"
+      v-if="S.mix || S.mix2"
       class="btn"
       type="button"
       @click="change({ seed: (S.seed % 9999) + 1 }, { fit: false })"
