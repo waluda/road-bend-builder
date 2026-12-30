@@ -283,3 +283,93 @@ export const TOWNS = [
   town('romancamp', 'Roman town', 'roman', { plan: 'grid', size: 120, plot: 24, sq: 18, vary: 0 }),
   town('castletown', 'Castle town', 'castle', { plan: 'ring', size: 128, plot: 22, sq: 24, vary: 45 }),
 ]
+
+/** Ready-made highways: measurements, a road style and the blocks around the road. */
+const highway = (id, name, styleId, o, b) => ({
+  id,
+  name,
+  style: STYLES.find((s) => s.id === styleId),
+  patch: {
+    hs: 0,
+    one: 0,
+    lanes: 2,
+    lw: 3,
+    shd: 2,
+    med: 3,
+    mb: 1,
+    wall: 1,
+    ramps: 0,
+    elev: 0,
+    hlen: 96,
+    dash: 4,
+    gap: 5,
+    ...o,
+  },
+  b: {
+    shoulder: 'cyan_terracotta',
+    median: 'moss_block',
+    cline: 'yellow_concrete',
+    wall: 'light_gray_concrete',
+    ...b,
+  },
+})
+export const HIGHWAYS = [
+  highway('motorway', 'Motorway', 'highway', { lanes: 3, med: 5 }, { line: 'white_concrete' }),
+  highway(
+    'exits',
+    'With exits',
+    'highway',
+    { lanes: 2, ramps: 3, hlen: 160, med: 3 },
+    { line: 'white_concrete' },
+  ),
+  highway(
+    'express',
+    'City expressway',
+    'boulevard',
+    { lanes: 4, med: 1, shd: 1 },
+    { median: 'smooth_stone', shoulder: 'gray_concrete', wall: 'smooth_stone' },
+  ),
+  highway(
+    'elevated',
+    'On pillars',
+    'street',
+    { lanes: 2, med: 1, shd: 1, elev: 8, pgap: 16, base: 1 },
+    { median: 'smooth_stone', shoulder: 'light_gray_concrete', wall: 'smooth_stone', base: 'stone_bricks' },
+  ),
+  highway(
+    'country',
+    'Country highway',
+    'worn',
+    { lanes: 1, lw: 4, med: 0, shd: 1, wall: 0 },
+    { shoulder: 'gravel', line: 'white_concrete' },
+  ),
+  highway(
+    'desertway',
+    'Desert highway',
+    'worn',
+    { lanes: 2, med: 7, mb: 0, wall: 0, hs: 2, hlen: 128, hshift: 32 },
+    { shoulder: 'sand', median: 'red_sand', line: 'white_concrete' },
+  ),
+  highway(
+    'curve',
+    'Wide curve',
+    'highway',
+    { lanes: 3, med: 3, hs: 1, r: 40, a: 90, lead: 12, side: 0, head: 0 },
+    { line: 'white_concrete' },
+  ),
+  highway('oneway', 'One way', 'street', { one: 1, lanes: 3, shd: 2, ramps: 1, hlen: 96 }, {}),
+  highway(
+    'nether',
+    'Nether highway',
+    'nether',
+    { lanes: 2, med: 1, shd: 1, elev: 6, pgap: 12 },
+    {
+      line: 'glowstone',
+      median: 'red_nether_bricks',
+      shoulder: 'blackstone',
+      wall: 'nether_bricks',
+      base: 'polished_blackstone',
+    },
+  ),
+]
+for (const h of HIGHWAYS) h.since = Math.max(h.style.since, ...Object.values(h.b).map((id) => by[id].v))

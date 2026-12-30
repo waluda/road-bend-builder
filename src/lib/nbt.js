@@ -151,7 +151,9 @@ export function litematic(M, S, name) {
             ? 'Painted roads'
             : S.mode == 'city'
               ? 'Town roads'
-              : `Radius ${S.r}, width ${S.w}, ${S.a} degrees`,
+              : S.mode == 'highway'
+                ? 'Highway'
+                : `Radius ${S.r}, width ${S.w}, ${S.a} degrees`,
         ),
         RegionCount: I(1),
         TotalBlocks: I(n),

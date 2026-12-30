@@ -1,10 +1,12 @@
 import { by } from './blocks.js'
 import { cityStrokes } from './city.js'
 import { hash } from './hash.js'
+import { rasterHighway } from './highway.js'
 
 /*
  * Cell codes in a raster: 1 road, 2 road mix-in, 3 kerb, 4 kerb stripe, 5 centre line, 9 free block, 10 second road mix-in.
- * The finished model adds 6 foundation, 7 kerb top, 8 kerb stripe top.
+ * Highways add 11 to 15, see highway.js.
+ * The finished model adds 6 foundation, 7 kerb top, 8 kerb stripe top, 16 highway barrier.
  */
 const R0 = Math.PI / 180
 export const LIMIT = 300
@@ -275,12 +277,14 @@ export function rasterPaint(S, live) {
 }
 
 /* Turns a top-down raster into a 3D model with foundation and raised kerbs. */
-function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
+function stack(S, { top, pillar, N, ex, ez, x0, x1, z0, z1 }) {
   const k = S.k,
     W = x1 - x0 + 1,
     L = z1 - z0 + 1,
-    bd = S.base,
-    up = k && S.kh ? 1 : 0,
+    highway = S.mode == 'highway',
+    lift = highway ? S.elev : 0,
+    bd = lift + S.base,
+    up = highway ? (S.wall || (S.mb && S.med && !S.one) ? 1 : 0) : k && S.kh ? 1 : 0,
     H = bd + 1 + up,
     g = new Uint8Array(W * H * L),
     b = S.b
@@ -298,13 +302,19 @@ function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
   ;[b.kerb, b.stripe].forEach((id, i) => (pal[7 + i] = { id, slab: (half && slabOf(id)) || '' }))
   pal[9] = { id: b.free }
   pal[10] = { id: b.mixc }
-  const msg = half && k ? [b.kerb, ...(S.st ? [b.stripe] : [])].filter((id) => !slabOf(id)) : []
+  pal[11] = { id: b.shoulder }
+  pal[12] = { id: b.median }
+  pal[13] = { id: b.cline }
+  pal[16] = { id: b.wall }
+  const msg = half && k && !highway ? [b.kerb, ...(S.st ? [b.stripe] : [])].filter((id) => !slabOf(id)) : []
   for (let z = 0; z < L; z++)
     for (let x = 0; x < W; x++) {
       const c = top[(z + z0) * N + x + x0]
       if (!c) continue
-      for (let y = 0; y < bd; y++) g[(y * L + z) * W + x] = 6
-      g[(bd * L + z) * W + x] = c
+      const post = lift && pillar[(z + z0) * N + x + x0]
+      for (let y = post ? 0 : lift; y < bd; y++) g[(y * L + z) * W + x] = 6
+      g[(bd * L + z) * W + x] = c > 13 ? c - 3 : c
+      if (c > 13) g[((bd + 1) * L + z) * W + x] = 16
       if (up && (c == 3 || c == 4)) g[((bd + 1) * L + z) * W + x] = c + 4
     }
   let total = 0
@@ -313,6 +323,7 @@ function stack(S, { top, N, ex, ez, x0, x1, z0, z1 }) {
 }
 
 export function build(S, live) {
+  if (S.mode == 'highway') return stack(S, rasterHighway(S, { toWorld, pathCells, mix }))
   if (S.mode == 'bend') return stack(S, rasterBend(S))
   return stack(S, rasterPaint(S.mode == 'city' ? { ...S, strokes: cityStrokes(S) } : S, live))
 }

@@ -1,8 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { S, applyStyle, versions } from '../store.js'
-import { STYLES, TOWNS } from '../lib/presets.js'
-import { planThumb, styleThumb } from '../lib/thumbs.js'
+import { HIGHWAYS, STYLES, TOWNS } from '../lib/presets.js'
+import { highwayThumb, planThumb, styleThumb } from '../lib/thumbs.js'
 import PresetCard from './PresetCard.vue'
 
 const version = computed(() => versions.value.find((v) => v.value === S.ver)?.label)
@@ -13,6 +13,8 @@ const groups = computed(() =>
     .filter((g) => g.list.length),
 )
 const towns = computed(() => (S.mode === 'city' ? TOWNS.filter((t) => t.style.since <= S.ver) : []))
+const highways = computed(() => (S.mode === 'highway' ? HIGHWAYS.filter((h) => h.since <= S.ver) : []))
+const whole = (h) => ({ ...h.style.patch, ...h.patch, b: { ...h.style.patch.b, ...h.b } })
 const hidden = computed(() => STYLES.length - styles.value.length)
 
 const same = (patch) =>
@@ -35,6 +37,20 @@ const look = ({ w, sw, ...rest }) => rest
           :active="same({ ...t.style.patch, ...t.patch })"
           square
           @click="applyStyle(t.style, t)"
+        />
+      </div>
+    </section>
+    <section v-if="highways.length">
+      <h2>Ready-made highways</h2>
+      <div class="cards three">
+        <PresetCard
+          v-for="h in highways"
+          :key="h.id"
+          :name="h.name"
+          :image="highwayThumb('highway' + h.id, whole(h))"
+          :active="same(whole(h))"
+          square
+          @click="applyStyle(h.style, h)"
         />
       </div>
     </section>

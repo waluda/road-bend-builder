@@ -6,7 +6,8 @@ import { gzip, litematic, packBits, schem } from '../src/lib/nbt.js'
 import { okStroke, strokeFrom } from '../src/lib/strokes.js'
 import { NEWEST, OLDEST, by } from '../src/lib/blocks.js'
 import { PLANS, cityStrokes } from '../src/lib/city.js'
-import { STYLES } from '../src/lib/presets.js'
+import { crossSection } from '../src/lib/highway.js'
+import { HIGHWAYS, STYLES } from '../src/lib/presets.js'
 import { defaults, sanitize } from '../src/store.js'
 
 const make = (o = {}) => ({ ...defaults(), ...o })
@@ -177,5 +178,82 @@ describe('versions', () => {
     expect(sanitize({ ver: 4189 }).ver).toBe(NEWEST)
     expect(sanitize({ format: 2, ver: 4189 }).ver).toBe(4189)
     expect(sanitize({ format: 2, ver: 100 }).ver).toBe(OLDEST)
+  })
+})
+
+describe('highways', () => {
+  const way = (o) => make({ mode: 'highway', ...o })
+  /** Flat codes from above, with the barrier replaced by what it stands on. */
+  const deck = (M, S) => Array.from({ length: M.W * M.L }, (_, i) => M.g[(S.elev + S.base) * M.W * M.L + i])
+
+  it('has the right number of lanes, lines and barriers', () => {
+    for (const lanes of [1, 2, 4, 6])
+      for (const med of [0, 1, 4]) {
+        const S = way({ lanes, med, lw: 3, shd: 2, dash: 8, gap: 1, hlen: 40 })
+        const M = build(S)
+        expect([M.W, M.L]).toEqual([crossSection(S).width, 40])
+        const row = deck(M, S).slice(20 * M.W, 21 * M.W)
+        const count = (c) => row.filter((v) => v === c).length
+        expect(count(1)).toBe(2 * lanes * 3)
+        expect(count(5)).toBe(2 * (lanes - 1) + 2 + (med ? 2 : 0))
+        expect(count(13)).toBe(med ? 0 : 2)
+        expect(count(12)).toBe(med)
+        expect(M.g.slice(M.W * M.L).filter((v) => v === 16).length).toBe(40 * (med ? 3 : 2))
+      }
+  })
+  it('has no holes, in any shape, direction or size', () => {
+    for (let i = 0; i < 80; i++) {
+      const S = way({
+        hs: i % 3,
+        lanes: 1 + (i % 6),
+        lw: 2 + (i % 5),
+        med: i % 8,
+        shd: i % 4,
+        wall: i % 2,
+        one: i % 5 === 0 ? 1 : 0,
+        r: (i * 7) % 60,
+        a: 20 + ((i * 41) % 300),
+        lead: (i * 3) % 20,
+        hlen: 40 + i,
+        hshift: 4 + (i % 50),
+        head: i % 4,
+        side: (i >> 2) % 2,
+        ramps: (i >> 1) % 4,
+      })
+      const M = build(S)
+      const d = deck(M, S)
+      for (let z = 1; z < M.L - 1; z++)
+        for (let x = 1; x < M.W - 1; x++) {
+          const n = z * M.W + x
+          if (!d[n])
+            expect([i, x, z, [n - 1, n + 1, n - M.W, n + M.W].every((q) => d[q])]).toEqual([i, x, z, false])
+        }
+    }
+  })
+  it('connects its ramps to the road', () => {
+    for (const ramps of [1, 2, 3])
+      for (const hs of [0, 2])
+        for (const side of [0, 1]) {
+          const S = way({ ramps, hs, side, one: 1, lanes: 2 })
+          const M = build(S)
+          const d = deck(M, S)
+          const road = (n) => d[n] === 1 || d[n] === 5
+          const seen = new Set([d.findIndex((_, n) => road(n))])
+          for (const n of seen)
+            for (const q of [n % M.W ? n - 1 : -1, (n + 1) % M.W ? n + 1 : -1, n - M.W, n + M.W])
+              if (q >= 0 && q < d.length && road(q)) seen.add(q)
+          expect(seen.size).toBe(d.filter((_, n) => road(n)).length)
+        }
+  })
+  it('stands on pillars that reach the ground', () => {
+    const M = build(way({ elev: 8 }))
+    const area = M.W * M.L
+    expect(M.H).toBe(10)
+    const feet = M.g.slice(0, area).filter(Boolean).length
+    expect(feet).toBeGreaterThan(0)
+    expect(feet).toBeLessThan(area / 4)
+  })
+  it('knows every block that the ready-made ones use', () => {
+    for (const h of HIGHWAYS) for (const id of Object.values(h.b)) expect(by[id]?.id).toBe(id)
   })
 })

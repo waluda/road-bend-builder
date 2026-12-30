@@ -53,6 +53,7 @@ const MODES = [
   { value: 'bend', label: 'Bend' },
   { value: 'paint', label: 'Paint' },
   { value: 'city', label: 'City' },
+  { value: 'highway', label: 'Highway' },
 ]
 const VIEWS = [
   { value: 2, label: 'From above', icon: Square },
@@ -532,7 +533,15 @@ canvas.draw:active {
     font-weight: 600;
   }
 }
+@container (max-width: 760px) {
+  .info {
+    top: 68px;
+  }
+}
 @container (max-width: 520px) {
+  .top :deep(.seg button) {
+    padding: 0 9px;
+  }
   .info {
     top: 68px;
   }

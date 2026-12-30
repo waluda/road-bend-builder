@@ -23,12 +23,20 @@ export const LIMITS = {
   sw: [1, 21],
   vary: [0, 100],
   sq: [0, 48],
+  lanes: [1, 6],
+  lw: [2, 7],
+  shd: [0, 5],
+  med: [0, 16],
+  hlen: [16, 240],
+  hshift: [4, 96],
+  elev: [0, 24],
+  pgap: [8, 40],
 }
 
 /** Every setting. Short names keep saved states and undo steps small. */
 export const defaults = () => ({
   format: 2, // raised when saved settings need converting
-  mode: 'bend', // bend | paint | city
+  mode: 'bend', // bend | paint | city | highway
   r: 5, // inner radius
   w: 7, // road width
   a: 90, // angle in degrees
@@ -54,6 +62,19 @@ export const defaults = () => ({
   vary: 30, // how irregular the town is
   sq: 0, // size of the central square
   cseed: 1,
+  hs: 0, // highway shape: straight, curve, S-bend
+  hlen: 96, // highway length
+  hshift: 32, // how far the S-bend moves sideways
+  one: 0, // 1 for a single direction
+  lanes: 3, // per direction
+  lw: 3, // lane width without the lines
+  shd: 2, // shoulder width
+  med: 3, // width of the central strip
+  mb: 1, // barrier on the central strip
+  wall: 1, // barriers along the outside
+  ramps: 0, // none, exits, entries, both
+  elev: 0, // height above the ground, on pillars
+  pgap: 16, // distance between pillars
   ver: NEWEST, // Minecraft data version written to the file
   nm: 'road-bend',
   fmt: 'litematic',
@@ -71,6 +92,10 @@ export const defaults = () => ({
     stripe: 'red_concrete',
     line: 'white_concrete',
     base: 'stone',
+    shoulder: 'cyan_terracotta',
+    median: 'moss_block',
+    cline: 'yellow_concrete',
+    wall: 'light_gray_concrete',
     free: 'yellow_concrete',
   },
 })
@@ -89,7 +114,12 @@ export function sanitize(o) {
   for (const k in LIMITS) s[k] = clamp(k, s[k])
   if (Array.isArray(o.strokes)) s.strokes = o.strokes.filter(okStroke)
   const allowed = {
-    mode: ['bend', 'paint', 'city'],
+    mode: ['bend', 'paint', 'city', 'highway'],
+    hs: [0, 1, 2],
+    one: [0, 1],
+    mb: [0, 1],
+    wall: [0, 1],
+    ramps: [0, 1, 2, 3],
     plan: PLANS.map((p) => p.value),
     tool: ['road', 'line', 'block', 'erase', 'move'],
     fmt: ['litematic', 'schem', 'nbt', 'png'],
@@ -189,8 +219,8 @@ export const setBlock = (slot, id) => {
   const on = {
     mixb: { mix: S.mix || 15 },
     mixc: { mix2: S.mix2 || 10 },
-    base: { base: S.base || 1 },
-    line: { ln: S.ln || 1 },
+    base: S.mode === 'highway' && S.elev ? {} : { base: S.base || 1 },
+    line: S.mode === 'highway' ? {} : { ln: S.ln || 1 },
     kerb: { k: S.k || 1 },
     stripe: { st: S.st || 2, k: S.k || 1 },
     free: { bc: 9 },
@@ -202,10 +232,10 @@ export const clearPainting = () => change({ strokes: [] }, { fit: true })
 export const addBend = () => change({ strokes: [...toRaw(S.strokes), bendStroke(raw())] }, { fit: true })
 export const setMode = (mode) =>
   mode !== S.mode && look(mode === 'paint' ? { mode, view: 2 } : { mode }, { fit: true })
-/** Applies a road style, or a whole town when `town` is given. Free block and version stay as they are. */
-export const applyStyle = (style, town) =>
+/** Applies a road style, or a ready-made town or highway when `extra` is given. Free block and version stay as they are. */
+export const applyStyle = (style, extra) =>
   change(
-    { ...style.patch, ...town?.patch, b: { ...style.patch.b, free: S.b.free } },
+    { ...style.patch, ...extra?.patch, b: { ...S.b, ...style.patch.b, ...extra?.b } },
     { fit: S.mode !== 'paint' },
   )
 export const newLayout = () => change({ cseed: (S.cseed % 9999) + 1 })

@@ -4,6 +4,7 @@ import { S, setVersion, ui, versions } from './store.js'
 import BlockPicker from './components/BlockPicker.vue'
 import BlocksPanel from './components/BlocksPanel.vue'
 import ExportBar from './components/ExportBar.vue'
+import HighwayPanel from './components/HighwayPanel.vue'
 import MaterialsPanel from './components/MaterialsPanel.vue'
 import PresetsPanel from './components/PresetsPanel.vue'
 import RoadStage from './components/RoadStage.vue'
@@ -43,6 +44,7 @@ const tabs = [
       </header>
       <div class="body">
         <PresetsPanel v-if="ui.tab === 'presets'" />
+        <HighwayPanel v-else-if="ui.tab === 'shape' && S.mode === 'highway'" />
         <ShapePanel v-else-if="ui.tab === 'shape'" />
         <BlocksPanel v-else-if="ui.tab === 'blocks'" />
         <MaterialsPanel v-else />

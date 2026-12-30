@@ -11,7 +11,7 @@ const file = ref(null)
 const error = ref('')
 const busy = ref(false)
 const slots = computed(() =>
-  SLOTS.filter((s) => s.id !== 'free' || S.mode === 'paint').map((s) => ({
+  SLOTS.filter((s) => !s.modes || s.modes.includes(S.mode)).map((s) => ({
     ...s,
     block: S.b[s.id],
     off: s.off(S),

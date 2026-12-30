@@ -1,13 +1,13 @@
 # Road bend builder
 
-Make roads and whole town layouts for Minecraft Java in your browser, then paste them into your world.
+Make roads, highways and whole town layouts for Minecraft Java in your browser, then paste them into your world.
 
 ### [▶ Try me: waluda.github.io/road-bend-builder](https://waluda.github.io/road-bend-builder/)
 
 [![Road bend builder showing a medieval town](docs/screenshot.png)](https://waluda.github.io/road-bend-builder/)
 
-- **Three ways to build:** shape an exact bend, paint roads by hand, or generate a town.
-- **Presets:** 25 road styles and 9 ready-made towns.
+- **Four ways to build:** shape an exact bend, paint roads by hand, or generate a town or a highway.
+- **Presets:** 25 road styles, 9 ready-made towns and 9 ready-made highways.
 - **Versions:** pick any release from 1.21 to 26.3. Only blocks and presets from that version are shown.
 - **Exports:** Litematica, WorldEdit, structure blocks, PNG and `/fill` commands.
 
@@ -16,7 +16,7 @@ Everything runs in the browser. There is no server, account or tracking.
 ## Quick start
 
 1. Open the [site](https://waluda.github.io/road-bend-builder/) and choose your Minecraft version.
-2. Pick **Bend**, **Paint** or **City** at the top left.
+2. Pick **Bend**, **Paint**, **City** or **Highway** at the top left.
 3. Choose a look under **Presets**, then adjust it under **Shape** and **Blocks**.
 4. Pick a file type and press **Download**.
 
@@ -69,11 +69,30 @@ Set the town size (48 to 240 blocks), the distance between streets, the main and
 square. **Irregular** decides how far the streets stray from a tidy plan. **New layout** makes another version with
 the same settings, and **Edit in Paint** lets you change single streets by hand.
 
+### Highway
+
+For wide roads with several lanes.
+
+| Setting | What it does |
+| --- | --- |
+| Shape | Straight, curve or S-bend. Straights and S-bends grow by themselves when the ramps or the turn need more room |
+| Directions | Both directions, or one way |
+| Lanes, Lane width | 1 to 6 lanes in each direction, each 2 to 7 blocks wide without the lines |
+| Shoulder, Outside barriers | A strip beside the outer lanes, and a wall along the edge |
+| Central strip | Up to 16 blocks between the directions, with or without a barrier. Without a strip you get a double line |
+| Ramps | Exits, entries or both, in each direction. For straights and S-bends |
+| Raised above the ground | Lifts the road up to 24 blocks, on pillars |
+
+Highways have their own blocks for the shoulder, the central strip, the middle line and the barriers. Kerb and
+centre line settings are not used here. Ramps stay level with the road.
+
+![Ready-made highways](docs/highways.png)
+
 ### Settings for every mode
 
-- **Kerb:** thickness, height (level, half slab or full block), sides and stripes. **Worn edges** leaves out some
+- **Kerb** (not for highways): thickness, height (level, half slab or full block), sides and stripes. **Worn edges** leaves out some
   kerb blocks for an old or natural look.
-- **Centre line:** none, dashed or solid, with your own dash and gap length.
+- **Centre line** (not for highways): none, dashed or solid, with your own dash and gap length.
 - **Foundation:** up to 6 layers under the road.
 - **Blocks:** choose a block for each part. Two mix-in blocks can be scattered through the road surface.
 - **Materials:** block counts in stacks, a row-by-row list for building by hand, and `/fill` commands.
@@ -132,7 +151,8 @@ After that, every push to `main` updates the site. It works under any repository
 | --- | --- |
 | `src/lib/geometry.js` | Turns settings and painted strokes into blocks |
 | `src/lib/city.js` | Draws the town plans |
-| `src/lib/presets.js` | Road styles and ready-made towns. Add presets here |
+| `src/lib/highway.js` | Builds the highways and their ramps |
+| `src/lib/presets.js` | Road styles, ready-made towns and highways. Add presets here |
 | `src/lib/strokes.js` | Smooths and snaps what you draw |
 | `src/lib/nbt.js` | Writes the schematic files |
 | `src/lib/blocks.js` | The block list and game versions. Add both here |
