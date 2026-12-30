@@ -1,0 +1,5 @@
+Road bend builder
+Copyright 2026 waluda
+
+Originally created by waluda.
+https://github.com/waluda/road-bend-builder
