@@ -229,7 +229,7 @@ describe('highways', () => {
             expect([i, x, z, [n - 1, n + 1, n - M.W, n + M.W].every((q) => d[q])]).toEqual([i, x, z, false])
         }
     }
-  })
+  }, 30000) // checks 80 highways cell by cell, which takes longer than the default 5 seconds
   it('connects its ramps to the road', () => {
     for (const ramps of [1, 2, 3])
       for (const hs of [0, 2])
